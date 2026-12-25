@@ -1,9 +1,12 @@
 // Everything Jack can build or pick up that is not a scanned model
 import * as THREE from 'three';
-import { Geo } from './ship.js';
+import { Geo as Batch } from './ship.js';
 import { rng, noise } from './terrain.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
 
+class Geo extends Batch { // rounded stones: average normals across the triangles that share a corner
+  put(k, c) { if (!c.index && /Icosa/.test(c.type)) { c.computeVertexNormals(); const p = c.attributes.position, n = c.attributes.normal, m = new Map(), K = i => Math.round(p.getX(i) * 2e3) + ',' + Math.round(p.getY(i) * 2e3) + ',' + Math.round(p.getZ(i) * 2e3); for (let i = 0; i < p.count; i++) { const q = K(i), a = m.get(q) || m.set(q, [0, 0, 0]).get(q); a[0] += n.getX(i); a[1] += n.getY(i); a[2] += n.getZ(i); } for (let i = 0; i < p.count; i++) { const a = m.get(K(i)), l = Math.hypot(...a) || 1; n.setXYZ(i, a[0] / l, a[1] / l, a[2] / l); } } return super.put(k, c); }
+}
 export class Stuff {
   constructor(A) {
     this.A = A; const S = (c, r = .8, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, ...o });

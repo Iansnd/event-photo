@@ -173,9 +173,9 @@ export class Gfx {
           // foam: shore lines rolling in, contact foam on hull and rocks, whitecaps in heavy seas
           vec2 fw=vec2(sin(p.y*.7+t*.5),cos(p.x*.6+t*.4))*.05;float f1=texture2D(uFoam,p*.13+fw+vec2(t*.01,-t*.007)).r,f2=texture2D(uFoam,p*.47-fw).r;float ft=mix(f1,f2,.42);float nz=texture2D(uFx,p*.031+t*.003).g;
           float dep=max(0.,vDep+vW.y);float swsh=smoothstep(.42+nz*.35,.0,dep);float br=brk(p,vDep);float trail=smoothstep(.0,1.,br)*(1.-smoothstep(.9,1.,br)*.0);trail=pow(br,1.6)*smoothstep(2.5,.4,vDep)*.62*(1.-inWreck(vec3(p.x,0.,p.y)));
-          float cov=max(swsh*.88,trail*(.45+nz));cov=max(cov,smoothstep(.55,.95,vBr)*.95);cov=max(cov,smoothstep(.5,.0,th*max(.25,V.y))*.62*step(.3,vDep));cov=max(cov,smoothstep(.62,1.15,vCr*uWave*.55+nz*.35)*smoothstep(1.4,2.6,uWave)*.9);cov=max(cov,smoothstep(1.05,1.5,vCr+nz*.6)*.35*smoothstep(3.,6.,vDep));
+          float cov=max(swsh*.7,trail*(.45+nz));cov=max(cov,smoothstep(.6,1.,vBr)*.8);cov=max(cov,smoothstep(.5,.0,th*max(.25,V.y))*.62*step(.3,vDep));cov=max(cov,smoothstep(.62,1.15,vCr*uWave*.55+nz*.35)*smoothstep(1.4,2.6,uWave)*.9);cov=max(cov,smoothstep(1.05,1.5,vCr+nz*.6)*.35*smoothstep(3.,6.,vDep));
           cov*=smoothstep(-.3,-.05,vDep);cov*=mix(1.,.2,inWreck(vec3(p.x,0.,p.y)))*step(-30.,-vDep);float foam=smoothstep(1.-cov,1.-cov+.26,ft)*smoothstep(0.,.12,cov)*smoothstep(.0,.05,th);
-          vec3 fcol=(uSunCol*.24*(.6+.4*dot(N,L))+uAmb*.62)*(.5+.42*ft);col=mix(col,fcol,foam*.93);col+=uWaterShal*lit*vBr*.55*(1.-foam); // light through the lip of the breaker
+          vec3 fcol=(uSunCol*.24*(.6+.4*dot(N,L))+uAmb*.62)*(.42+.5*ft*ft+.1*f2);col=mix(col,fcol,foam*(.55+.38*smoothstep(.35,.75,ft)));col+=uWaterShal*lit*vBr*.55*(1.-foam); // light through the lip of the breaker
           float f=1.-exp(-pow(D*uFogDen,1.25));vec3 dir=-V;vec3 fc=skyCol(normalize(vec3(dir.x,.035,dir.z)),5.)*uFogTint+uSunCol*.05*pow(max(dot(dir,L),0.),10.);col=mix(col,fc,min(f,.97));col=mix(col,fc,smoothstep(1500.,2550.,D));
           gl_FragColor=vec4(min(col,vec3(40.)),1.);}`,
     });
