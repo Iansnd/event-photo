@@ -1,0 +1,7 @@
+<!DOCTYPE html><style>body{margin:0;background:#000;overflow:hidden}canvas{width:100vw;height:100vh;display:block}</style><canvas id=c></canvas>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/addons/"}}</script>
+<script type="module">
+import * as THREE from 'three';import {Gfx,QUALITY,U} from './js/gfx.js';import {Assets} from './js/assets.js';import {Island} from './js/terrain.js';import {Flora} from './js/flora.js';import {Env} from './js/env.js';
+try{const g=new Gfx(c,{...QUALITY.high,px:1,msaa:4});const A=new Assets(g.q,g.r);await A.load(()=>{});const env=new Env(g,A);const spec={seed:7,land:{R:125,H:30},pois:{a:{a:.8,d:60},pk:{peak:1}}};const I=new Island(spec);env.set({time:9.5});env.update(0,false);g.scene.add(I.build(A));const F=new Flora(g,A);F.populate(I);g.scene.add(F.group);
+window.T={THREE,g,A,env,I,F,U,shot(p,t,time,o={}){if(time!=null){env.t=time;env.key='';}env.stormT=env.storm=o.storm||0;for(let i=0;i<60;i++)env.update(.1,false);const y=o.abs?p[1]:I.height(p[0],p[2])+p[1];g.camera.position.set(p[0],y,p[2]);g.camera.lookAt(t[0],o.abs?t[1]:y+t[1],t[2]);g.camera.updateMatrixWorld();U.uPlayer.value.copy(g.camera.position);g.aimShadow(g.camera.position);I.lod(g.camera.position);F.update(g.camera,true);U.uTime.value+=3.3;g.under=g.camera.position.y<0?1:0;g.render();return {calls:g.r.info.render.calls,tris:g.r.info.render.triangles}}};window.READY=1}catch(e){console.error(e.stack);window.READY=2}
+</script>
