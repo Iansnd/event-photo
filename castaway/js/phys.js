@@ -22,7 +22,7 @@ export class Phys {
   step(dt) {
     const G = this.G, W = G.world, isl = W.isl, P = G.player, pt = V();
     for (let i = this.list.length - 1; i >= 0; i--) {
-      const B = this.list[i]; if (B.thing && !B.thing.on) { this.list.splice(i, 1); continue; } const dx = B.p.x - P.pos.x, dz = B.p.z - P.pos.z, d2 = dx * dx + dz * dz; if (d2 > 3600) continue;
+      const B = this.list[i]; if (B.thing && !B.thing.on) { this.list.splice(i, 1); continue; } const dx = B.p.x - P.pos.x, dz = B.p.z - P.pos.z, d2 = dx * dx + dz * dz; if (d2 > 3600 && !this.all) continue;
       // Jack shoulders into things: light ones go flying, heavy ones slow him down
       const R = B.r * .82 + .3, d = Math.sqrt(d2); if (d < R && d > 1e-3 && B.p.y + B.r > P.pos.y + .06 && B.p.y - B.r < P.pos.y + 1.7) { const nx = dx / d, nz = dz / d, rel = (P.vel.x - B.v.x) * nx + (P.vel.z - B.v.z) * nz, mp = 75, s = mp / (mp + B.m); B.p.x += nx * (R - d) * s; B.p.z += nz * (R - d) * s; P.pos.x -= nx * (R - d) * (1 - s); P.pos.z -= nz * (R - d) * (1 - s); if (rel > 0) { const j = rel * mp * B.m / (mp + B.m) * 1.05; im.set(nx * j, j * .12, nz * j); this.kick(B, a.set(-nx * B.r * .6, B.r * .3, -nz * B.r * .6), im); P.vel.x -= nx * j / mp; P.vel.z -= nz * j / mp; if (rel > 1.4 && B.kt <= 0) this.knock(B, rel); } B.calm = 0; }
       B.kt -= dt; if (B.calm > .8) { if (B.wet < .02) continue; }
