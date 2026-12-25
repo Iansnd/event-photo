@@ -93,7 +93,7 @@ export class World {
       case 'door': if (!has('crowbar')) return { ok: false, label: 'Jammed. Needs a crowbar' }; return { ok: true, label: 'Force the door', hold: 1.4, tool: 'crowbar', anim: 'push', do: () => { this.wreck.openDoor(t.d); G.audio.door(); G.player.shake = .15; this.remove(t); G.doors.push(t.d.id); G.emit('door'); } };
       case 'animal': return this.animalInfo(t.a);
       case 'spring': return { ok: true, label: 'Drink and fill a bottle', hold: 1.1, anim: 'kneel', do: () => { G.stats.water = Math.min(100, G.stats.water + 38); if ((G.inv.dirty || 0) < 3) G.give('dirty', 1); G.audio.drink(); G.emit('drink'); } };
-      case 'tree': if (!has('axe')) return { ok: false, label: 'Needs an axe' }; return { ok: true, label: 'Chop tree', tool: 'axe', anim: 'swing', dur: .95, at: .42, repeat: 1, prog: (t.it.chop || 0) / 4, do: () => this.chop(t.it) };
+      case 'tree': if (!has('axe')) return { ok: false, label: 'Needs an axe' }; return { ok: true, label: 'Chop tree', tool: 'axe', anim: 'chop', dur: 1.0, at: .77, near: t.it.r + .6, repeat: 1, prog: (t.it.chop || 0) / 4, do: () => this.chop(t.it) };
       case 'site': return t.built ? this.station(t) : this.plan(t);
       case 'act': return this.action(t);
     }
@@ -101,7 +101,7 @@ export class World {
   animalInfo(a) {
     const G = this.G; if (a.k === 'crab') return { ok: true, label: 'Grab crab', anim: 'pickup', dur: .7, at: .25, do: () => { if (a.p.distanceTo(G.player.pos) > 2.3) { G.ui.toast('It got away'); return; } this.animals.gone(a); G.give('crab', 1); G.emit('crab'); G.emit('catch'); } };
     if (!G.has('spear') && !(a.k !== 'fish' && G.has('knife'))) return { ok: false, label: a.k === 'fish' ? 'Needs a spear' : 'Needs a weapon' }; const w = G.has('spear') ? 'spear' : 'knife', L = { fish: 'Spear fish', boar: 'Strike the boar', shark: 'Drive off the shark' }[a.k];
-    return { ok: true, label: L, tool: w, anim: G.player.swim ? null : w === 'spear' ? 'thrust' : 'swing', dur: G.player.swim ? .5 : .75, at: .3, do: () => { if (a.p.distanceTo(G.player.pos) > 4.2) return; const pow = a.k === 'fish' ? (Math.random() < .8 ? 1 : 0) : w === 'spear' ? 1.5 : 1; if (!pow) { a.s = 'run'; a.t = 1; G.ui.toast('Missed'); return; } if (this.animals.strike(a, pow)) { if (a.k === 'fish') { G.give('fish', 1); G.emit('fish'); } else { G.give('meat', 3); G.emit('boar'); } G.emit('catch'); } } };
+    return { ok: true, label: L, tool: w, anim: G.player.swim ? null : w === 'spear' ? 'thrust' : w === 'axe' ? 'chop' : 'swing', dur: G.player.swim ? .5 : w === 'axe' ? .8 : .75, at: w === 'axe' ? .58 : .3, do: () => { if (a.p.distanceTo(G.player.pos) > 4.2) return; const pow = a.k === 'fish' ? (Math.random() < .8 ? 1 : 0) : w === 'spear' ? 1.5 : 1; if (!pow) { a.s = 'run'; a.t = 1; G.ui.toast('Missed'); return; } if (this.animals.strike(a, pow)) { if (a.k === 'fish') { G.give('fish', 1); G.emit('fish'); } else { G.give('meat', 3); G.emit('boar'); } G.emit('catch'); } } };
   }
   missing(need) { return Object.entries(need || {}).filter(([k, n]) => (this.G.inv[k] || 0) < n); }
   plan(t) { const G = this.G; if (t.after && !G.flags[t.after]) return null; const m = this.missing(t.need); return { ok: !m.length, label: 'Build ' + t.name, cost: t.need, hold: 2.4, anim: 'interact', do: () => { G.take(t.need); this.construct(t); G.player.shake = .1; G.audio.build(); G.emit('build:' + t.b); } }; }

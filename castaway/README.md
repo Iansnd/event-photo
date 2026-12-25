@@ -22,5 +22,6 @@ Picture quality (Battery saver, Phone, iPad, Desktop) is picked from the device,
 - Kapok and banyan: generated for this game, using Poly Haven bark and leaves
 - Plants, rocks, props, skies and ground textures: Poly Haven, CC0
 - Jack: character and walking, running and idle motion capture from Microsoft Rocketbox, MIT (`vendor/rocketbox-license.txt`), retextured. Action clips: Quaternius, CC0
+- Swimming and axe motion capture: mocap.cs.cmu.edu (subjects 79 and 126), free to use, created with funding from NSF EIA-0196217
 - Fish: BarramundiFish, Microsoft via Khronos glTF samples, CC0
 - three.js: MIT

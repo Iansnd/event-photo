@@ -147,7 +147,7 @@ export class Gfx {
         void main(){vec2 p=position.xz+cameraPosition.xz;float g=groundH(p);float dep=-g;float amp=uWave*clamp((dep+.2)/6.,.06,1.)*mix(1.,.12,inWreck(vec3(p.x,0.,p.y)));float far=length(position.xz);amp*=1.-.6*smoothstep(500.,2000.,far);
         float hz=1.;vec3 o=vec3(0.);vec2 sl=vec2(0.);${waveGLSL}
         o.y+=sin(uTime*.55+p.x*.03)*.07*max(0.,1.-max(dep,0.)/4.);vW=vec3(p.x+o.x,o.y,p.y+o.z);{float iw=inWreck(vec3(p.x,0.,p.y));float b=brk(p,dep);float bd=smoothstep(.1,.7,dep)*smoothstep(2.8,1.3,dep)*(1.-iw)*min(1.4,uWave);float h=.36*pow(b,4.)*bd;o.y+=h;vW.y=o.y;vBr=pow(b,4.)*bd;}vSl=sl;vDep=dep;vCr=o.y/max(.2,uWave);gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}`,
-      fragmentShader: `varying vec3 vW;varying vec2 vSl;varying float vDep,vCr,vBr;uniform mat4 viewMatrix_;uniform sampler2D tCol,uWA,uWB,uFoam;uniform vec3 uWaterAbs,uWaterDeep,uWaterShal,uFogTint;uniform float uFogDen;` + this.recon + COMMON + SKY + UFOG.replace('uniform vec3 uWaterDeep,uWaterShal;', '') + `
+      fragmentShader: `varying vec3 vW;varying vec2 vSl;varying float vDep,vCr,vBr;uniform vec3 uPlayer;uniform mat4 viewMatrix_;uniform sampler2D tCol,uWA,uWB,uFoam;uniform vec3 uWaterAbs,uWaterDeep,uWaterShal,uFogTint;uniform float uFogDen;` + this.recon + COMMON + SKY + UFOG.replace('uniform vec3 uWaterDeep,uWaterShal;', '') + `
         void main(){vec3 V=uCam-vW;float D=length(V);V/=D;vec2 p=vW.xz;float t=uTime;
           float fa=1./(1.+D*.011),fb=1./(1.+D*.03);float calm=mix(.55,1.,smoothstep(.1,3.,vDep))*mix(1.,.35,inWreck(vec3(p.x,0.,p.y)));
           vec2 a1=texture2D(uWA,p*.043+vec2(t*.021,t*.013)).rg-.5,a2=texture2D(uWA,p.yx*.021-vec2(t*.011,t*.016)).rg-.5,b1=texture2D(uWB,p*.23+vec2(-t*.05,t*.04)).rg-.5,b2=texture2D(uWB,p.yx*.37+vec2(t*.07,t*.03)).rg-.5;
@@ -173,8 +173,9 @@ export class Gfx {
           // foam: shore lines rolling in, contact foam on hull and rocks, whitecaps in heavy seas
           vec2 fw=vec2(sin(p.y*.7+t*.5),cos(p.x*.6+t*.4))*.05;float f1=texture2D(uFoam,p*.13+fw+vec2(t*.01,-t*.007)).r,f2=texture2D(uFoam,p*.47-fw).r;float ft=mix(f1,f2,.42);float nz=texture2D(uFx,p*.031+t*.003).g;
           float dep=max(0.,vDep+vW.y);float swsh=smoothstep(.42+nz*.35,.0,dep);float br=brk(p,vDep);float trail=smoothstep(.0,1.,br)*(1.-smoothstep(.9,1.,br)*.0);trail=pow(br,1.6)*smoothstep(2.5,.4,vDep)*.62*(1.-inWreck(vec3(p.x,0.,p.y)));
-          float cov=max(swsh*.7,trail*(.45+nz));cov=max(cov,smoothstep(.6,1.,vBr)*.8);cov=max(cov,smoothstep(.5,.0,th*max(.25,V.y))*.62*step(.3,vDep));cov=max(cov,smoothstep(.62,1.15,vCr*uWave*.55+nz*.35)*smoothstep(1.4,2.6,uWave)*.9);cov=max(cov,smoothstep(1.05,1.5,vCr+nz*.6)*.35*smoothstep(3.,6.,vDep));
-          cov*=smoothstep(-.3,-.05,vDep);cov*=mix(1.,.2,inWreck(vec3(p.x,0.,p.y)))*step(-30.,-vDep);float foam=smoothstep(1.-cov,1.-cov+.26,ft)*smoothstep(0.,.12,cov)*smoothstep(.0,.05,th);
+          float cov=max(swsh*.7,trail*(.45+nz));cov=max(cov,smoothstep(.6,1.,vBr)*.8);cov=max(cov,smoothstep(.5,.0,th*max(.25,V.y))*.62*step(.3,vDep)*smoothstep(1.2,2.,length(p-uPlayer.xz)));cov=max(cov,smoothstep(.62,1.15,vCr*uWave*.55+nz*.35)*smoothstep(1.4,2.6,uWave)*.9);cov=max(cov,smoothstep(1.05,1.5,vCr+nz*.6)*.35*smoothstep(3.,6.,vDep));
+          cov*=smoothstep(-.3,-.05,vDep);{float pd=length(p-uPlayer.xz);cov+=.34*smoothstep(1.5,.7,pd)*smoothstep(-.45,-.95,uPlayer.y)*smoothstep(-2.2,-1.5,uPlayer.y)*smoothstep(.06,.3,th);} // no hard foam band on the swimmer, only broken wash around him
+          cov*=mix(1.,.2,inWreck(vec3(p.x,0.,p.y)))*step(-30.,-vDep);float foam=smoothstep(1.-cov,1.-cov+.26,ft)*smoothstep(0.,.12,cov)*smoothstep(.0,.05,th);
           vec3 fcol=(uSunCol*.24*(.6+.4*dot(N,L))+uAmb*.62)*(.42+.5*ft*ft+.1*f2);col=mix(col,fcol,foam*(.55+.38*smoothstep(.35,.75,ft)));col+=uWaterShal*lit*vBr*.55*(1.-foam); // light through the lip of the breaker
           float f=1.-exp(-pow(D*uFogDen,1.25));vec3 dir=-V;vec3 fc=skyCol(normalize(vec3(dir.x,.035,dir.z)),5.)*uFogTint+uSunCol*.05*pow(max(dot(dir,L),0.),10.);col=mix(col,fc,min(f,.97));col=mix(col,fc,smoothstep(1500.,2550.,D));
           gl_FragColor=vec4(min(col,vec3(40.)),1.);}`,
