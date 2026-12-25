@@ -35,8 +35,23 @@ export class Island {
       const o = { x: Math.cos(a0), z: Math.sin(a0) }, D = spec.wreck.d || 74, w = this.wreckAt = { x: sp.x + o.x * D, z: sp.z + o.z * D, yaw: Math.atan2(o.z, -o.x) }, c = Math.cos(w.yaw), q = Math.sin(w.yaw);
       this.each(w, 75, i => { const X = i % N - 260 - w.x, Z = Math.floor(i / N) - 260 - w.z, lx = X * c - Z * q, lz = X * q + Z * c, ax = Math.max(0, lx - 26, -lx - 36), az = Math.max(0, Math.abs(lz) - 12), d = Math.hypot(ax * (lx > 0 ? 1.25 : .8), az * .6); const t = -11.6 + fbm(X * .08, Z * .08, 3, 5) * .8 + 11 * ss(0, 24, d) * (lx > 0 ? 1 : .6); this.h[i] = lerp(Math.min(this.h[i], t), this.h[i], ss(12, 26, d)); });
     }
+    if (spec.cove) this.cove();
     for (const k in this.pois) this.pois[k].y = this.height(this.pois[k].x, this.pois[k].z);
     this.control(); this.tex();
+  }
+  // the landing cove is laid out by hand: q runs along the beach, d inland, both in metres from the landing point
+  local(q, d) { const s = this.spawn, f = this.inland; return { x: s.x + f.x * d - f.y * q, z: s.z + f.y * d + f.x * q }; }
+  cove() {
+    const s = this.spawn, f = this.inland, C = this.cliffAt = { q: 25, d: 8.5, len: 30, ang: -.37, s: .72 }, ux = Math.cos(C.ang), uy = Math.sin(C.ang), near = new Float32Array(N * N);
+    this.each(s, 62, i => { if (this.trailMask[i] > .15) for (let b = -4; b <= 4; b++) for (let a = -4; a <= 4; a++) { const m = ss(4.5, 2, Math.hypot(a, b)), k = i + b * N + a; if (m > near[k]) near[k] = m; } });
+    this.each(s, 60, i => {
+      const x = i % N - 260 - s.x, z = Math.floor(i / N) - 260 - s.z, d = x * f.x + z * f.y, q = -x * f.y + z * f.x, w = noise(q * .11, 4.2, this.seed + 6), fr = 1 - near[i];
+      // one clean run of sand from the berm down into the water, scalloped by the swash
+      const y = 1.42 + d * (d < 0 ? .088 : .03) + w * .16 * ss(2, -10, d) + noise(q * .16, d * .16, this.seed + 7) * .10 * ss(-13, 2, d), k = ss(46, 34, Math.abs(q)) * ss(9, 3, d) * ss(-30, -20, d); this.h[i] = lerp(this.h[i], y, k * (d > -2 ? fr : 1));
+      // a shelf behind the cliff face, open sand in front of it
+      const t = (q - C.q) * ux + (d - C.d) * uy, m = -((q - C.q) * -uy + (d - C.d) * ux), e = ss(C.len / 2 + 5, C.len / 2 - 3, Math.abs(t)) * fr; if (e <= 0) return;
+      if (m > -3.4) this.h[i] = lerp(this.h[i], Math.min(this.h[i], 1.55 + noise(q * .2, d * .2, 3) * .12), e * ss(9, 4, m)); else this.h[i] = lerp(this.h[i], Math.max(this.h[i], 7.6 + noise(q * .13, d * .13, 9) * .5), e * ss(-3.4, -5, m) * ss(-15, -8, m));
+    });
   }
   coastR(a) { let k = 1; for (const [n, p, m] of this.har) k += Math.sin(a * n + p) * m; return this.L.R * k; }
   base(x, z) {
@@ -158,11 +173,11 @@ export class Island {
         vec3 C=vec3(0.),NN=vec3(0.);vec2 uv=p*.31;
         lay(C,NN,uv,uLay.w,wS,uSand);lay(C,NN,uv*.9,uLay.x,wF,uGround);lay(C,NN,uv*1.1,uLay.y,wG,uGrassC);lay(C,NN,uv*.8,9.,wP,uGround*vec3(1.32,1.12,.86));lay(C,NN,uv*.6,6.,wB,uBed);lay(C,NN,uv*.8,7.,wM,vec3(.8));
         if(wR>.012){vec3 b=pow(abs(wn),vec3(5.));b/=b.x+b.y+b.z;float L=uLay.z;vec3 rc=uRock*mix(vec3(.66,.64,.6),vec3(1.18,1.12,1.02),strata);rc=mix(rc,vec3(.42,.6,.26)*uGrassC,smoothstep(.5,.72,n3*.35+n2*.4+wn.y*.42)*.75*(1.-uDry));if(b.x>.03)lay(C,NN,vWp.zy*vec2(1.,-1.)*.13,L,wR*sqrt(b.x),rc);if(b.y>.03)lay(C,NN,p*.13,L,wR*sqrt(b.y),rc);if(b.z>.03)lay(C,NN,vWp.xy*vec2(1.,-1.)*.13,L,wR*sqrt(b.z),rc);}
-        C/=gW;NN/=gW;{float ms=smoothstep(.36,.62,n2*.55+n3*.35+n1*.25)*wF;C=mix(C,uGrassC*vec3(.115,.15,.05)*(.55+1.2*dot(C,vec3(.33))*3.),ms*.72);C*=1.+.3*wF;}C*=.62+.76*n1;C*=mix(vec3(1.06,1.,.92),vec3(.94,1.,1.02),n2);C=mix(C,C*vec3(1.25,1.12,.8),uDry*n2*(1.-rock));
+        C/=gW;NN/=gW;{float ms=smoothstep(.36,.62,n2*.55+n3*.35+n1*.25)*wF;C=mix(C,uGrassC*vec3(.115,.15,.05)*(.55+1.2*dot(C,vec3(.33))*3.),ms*.72);C*=1.+.3*wF;}C*=mix(1.,.84,wS);C*=.62+.76*n1;C*=mix(vec3(1.06,1.,.92),vec3(.94,1.,1.02),n2);C=mix(C,C*vec3(1.25,1.12,.8),uDry*n2*(1.-rock));
         // wind-blown sand ripples and wave-wet shoreline
         float rx=(p.x*.8+p.y*.6)*2.4+n1*30.+n2*9.;float rip=(sin(rx)+.35*sin(rx*2.13+1.))*wS*smoothstep(.7,.1,abs(vWp.y-1.4)*.5)*smoothstep(.35,.6,n2)*(1.-gF);NN.x+=rip*.17;NN.y+=rip*.11;C*=1.+rip*.05;
         float swash=.42+.13*sin(uTime*.55+vWp.x*.03)+(n2-.5)*.45;float wet=max(smoothstep(swash+.85,swash-.35,vWp.y),uWet*.75);wet=max(wet,mud*.7);C*=mix(1.,.46,wet);
-        gR=clamp(mix(NN.z,.16+n3*.16,wet*.88),.06,1.);NN.xy*=mix(1.35,.45,wet)*1.;
+        gR=clamp(mix(NN.z,.16+n3*.16,wet*.88),.06,1.);NN.xy*=mix(1.15,.4,wet);
         C*=mix(1.,.8,ct.r*.8)*mix(.6,1.,nt.b);// canopy and valley occlusion
         diffuseColor.rgb=C;vec3 T=normalize(cross(wn,vec3(0.,0.,1.))),B=cross(wn,T);gN=normalize(wn+T*NN.x+B*NN.y);`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gR;').replace('#include <normal_fragment_maps>', 'normal=normalize((viewMatrix*vec4(gN,0.)).xyz);');
