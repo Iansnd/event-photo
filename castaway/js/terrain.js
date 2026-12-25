@@ -98,7 +98,7 @@ export class Island {
   lod(p) { for (const t of this.tiles) { const n = Math.hypot(t.x - p.x, t.z - p.z) < 105; t.m1.visible = n; t.m2.visible = !n; } }
   material(A) {
     const s = this.spec.look || {}, col = c => ({ value: new THREE.Vector3(...(c || [1, 1, 1])) });
-    const un = this.un = { tA: { value: A.terA }, tN: { value: A.terN }, tCtl: { value: this.cTex }, uSand: col((s.sand || [1, 1, 1]).map((v, i) => v * [.84, .82, .8][i])), uGround: col(s.ground), uRock: col(s.rock), uGrassC: col(s.grass), uBed: col(s.bed), uLay: { value: new THREE.Vector4(s.groundL ?? 2, s.grassL ?? 3, s.rockL ?? 5, s.sandL ?? 0) }, uFx: U.uFx, uTime: U.uTime, uWet: U.uWet, uHS: { value: N }, uDry: { value: s.dry || 0 } };
+    const un = this.un = { tA: { value: A.terA }, tN: { value: A.terN }, tCtl: { value: this.cTex }, uSand: col((s.sand || [1, 1, 1]).map((v, i) => v * [1.08, 1.06, 1.02][i])), uGround: col(s.ground), uRock: col(s.rock), uGrassC: col(s.grass), uBed: col(s.bed), uLay: { value: new THREE.Vector4(s.groundL ?? 2, s.grassL ?? 3, s.rockL ?? 5, s.sandL ?? 0) }, uFx: U.uFx, uTime: U.uTime, uWet: U.uWet, uHS: { value: N }, uDry: { value: s.dry || 0 } };
     const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
     m.onBeforeCompile = S => {
       lit(S); Object.assign(S.uniforms, un);

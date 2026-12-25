@@ -1,11 +1,11 @@
 // Renderer: MSAA HDR opaque pass -> AO -> resolve (AO, caustics, fog, underwater) -> water/transparents -> bloom -> grade -> FXAA
 import * as THREE from 'three';
 
-export const QUALITY = {
-  low:    { px: .75, msaa: 0, shadow: 1024, ao: 0, ssr: 0, rays: 0, grass: 36, far: .55, tex: 512, name: 'Low' },
-  medium: { px: 1,   msaa: 2, shadow: 2048, ao: 8, ssr: 0, rays: 14, grass: 58, far: .8, tex: 1024, name: 'Medium' },
-  high:   { px: 1.25,msaa: 4, shadow: 3072, ao: 12, ssr: 14, rays: 22, grass: 80, far: 1, tex: 1024, name: 'High' },
-  ultra:  { px: 1.75,msaa: 4, shadow: 4096, ao: 18, ssr: 24, rays: 32, grass: 104, far: 1.5, tex: 1024, name: 'Ultra' },
+export const QUALITY = { // mp = megapixels rendered; the picture is then sharpened up to the screen
+  low:    { mp: .72, msaa: 0, shadow: 1024, ao: 0, ssr: 0, rays: 10, grass: 44, far: .5, under: .45, tex: 512, name: 'Battery saver' },
+  medium: { mp: 1.15, msaa: 2, shadow: 1536, ao: 6, ssr: 6, rays: 14, grass: 62, far: .68, under: .6, tex: 512, name: 'Phone' },
+  high:   { mp: 1.9, msaa: 4, shadow: 2048, ao: 9, ssr: 10, rays: 18, grass: 78, far: .9, under: .85, tex: 1024, name: 'iPad' },
+  ultra:  { mp: 4.2, msaa: 4, shadow: 4096, ao: 16, ssr: 22, rays: 32, grass: 110, far: 1.4, under: 1, tex: 1024, name: 'Desktop' },
 };
 
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -17,14 +17,14 @@ export const U = {
   uMoonDir: u(V3(-.4, .6, -.5).normalize()),
   uHeight: u(null), uHSize: u(520), uFx: u(null), uFoam: u(null), uWA: u(null), uWB: u(null), uWave: u(1), uFogDen: u(.0011), uFogTint: u(V3(1, 1, 1)),
   uWreckInv: u(new THREE.Matrix4()), uWreckHalf: u(V3(0, 0, 0)), uWreckOn: u(0), uCaust: u(1),
-  uWaterAbs: u(V3(.36, .085, .07)), uWaterDeep: u(V3(.006, .042, .062)), uWaterShal: u(V3(.045, .185, .175)), uWind: u(1), uWet: u(0), uPlayer: u(V3(0, 0, 0)), uCloudK: u(1),
+  uWaterAbs: u(V3(.36, .085, .07)), uWaterDeep: u(V3(.006, .042, .062)), uWaterShal: u(V3(.045, .185, .175)), uWind: u(1), uWet: u(0), uPlayer: u(V3(0, 0, 0)), uCloudK: u(1), uMist: u(new THREE.Vector2(.5, 2)),
 };
 
 // Drifting cloud shadows and gusts, shared by every lit surface so the whole landscape moves together
 THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );\n#ifdef CLOUDS\ndirectLight.color*=cloudSh(transpose(mat3(viewMatrix))*(-vViewPosition)+cameraPosition);\n#endif');
 const CLOUD = `#define CLOUDS
 uniform sampler2D uFxC;uniform float uTimeC,uCloudK;uniform vec3 uSunDirC;
-float cloudSh(vec3 p){vec2 q=(p.xz-uSunDirC.xz/max(.25,uSunDirC.y)*p.y)*.0021+uTimeC*vec2(.0042,.0021);float n=textureLod(uFxC,q,0.).g*.62+textureLod(uFxC,q*2.7+uTimeC*.001,0.).g*.38;return mix(1.,smoothstep(.36,.58,n)*.86+.14,uCloudK);}
+float cloudSh(vec3 p){vec2 q=(p.xz-uSunDirC.xz/max(.25,uSunDirC.y)*p.y)*.0021+uTimeC*vec2(.0042,.0021);float n=textureLod(uFxC,q,0.).g*.62+textureLod(uFxC,q*2.7+uTimeC*.001,0.).g*.38;return mix(1.,smoothstep(.36,.58,n)*.72+.28,uCloudK);}
 `;
 export const lit = s => { s.uniforms.uFxC = U.uFx; s.uniforms.uTimeC = U.uTime; s.uniforms.uCloudK = U.uCloudK; s.uniforms.uSunDirC = U.uSunDir; s.fragmentShader = CLOUD + s.fragmentShader; };
 THREE.MeshStandardMaterial.prototype.onBeforeCompile = lit;
@@ -68,7 +68,7 @@ float groundH(vec2 p){vec2 q=p/uHSize+.5;if(q.x<0.||q.y<0.||q.x>1.||q.y>1.)retur
 float brk(vec2 p,float d){return .5+.5*sin(d*2.5+uTime*.95+sin(p.x*.045)*1.5+sin(p.y*.06)*1.2);}
 float inWreck(vec3 p){if(uWreckOn<.5)return 0.;vec3 q=abs((uWreckInv*vec4(p,1.)).xyz)-uWreckHalf;return step(max(q.x,max(q.y,q.z)),0.);}`;
 
-const UFOG = `vec3 ufog(vec3 d){float dp=max(0.,uWaterY-uCam.y);return mix(uWaterShal*.55,uWaterDeep*1.7,smoothstep(-2.,18.,dp-d.y*7.))*(uSunCol*.10+uAmb*.35)*exp(-dp*.045)*(.75+.6*smoothstep(-.4,1.,d.y))*(1.+.5*pow(max(dot(d,uSunDir),0.),6.));}`;
+const UFOG = `vec3 ufog(vec3 d){float dp=max(0.,uWaterY-uCam.y);return mix(uWaterShal*vec3(.5,.95,1.1),uWaterDeep*vec3(1.,2.6,2.9),smoothstep(-3.,20.,dp-d.y*8.))*(uSunCol*.10+uAmb*.35)*exp(-dp*.045)*(.75+.6*smoothstep(-.4,1.,d.y))*(1.+.5*pow(max(dot(d,uSunDir),0.),6.));}`;
 const FSQ = 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}';
 
 export class Gfx {
@@ -105,15 +105,15 @@ export class Gfx {
         gl_FragColor=vec4(pow(clamp(1.-o*2.1/float(AO_N),0.,1.),1.4),min(z/200.,1.),0.,1.);}`, { ...cam, tDepth: n }, { defines: { AO_N: Math.max(1, q.ao) } });
     P.aob = this.sm(`varying vec2 vUv;uniform sampler2D t;uniform vec2 uD;void main(){vec2 c=texture2D(t,vUv).rg;float s=c.r,w=1.;for(int i=-3;i<=3;i++){if(i==0)continue;vec2 q=texture2D(t,vUv+uD*float(i)).rg;float k=exp(-abs(q.g-c.g)*220./(c.g*8.+.3))*(1.-abs(float(i))/4.);s+=q.r*k;w+=k;}gl_FragColor=vec4(s/w,c.g,0.,1.);}`, { t: u(null), uD: u(new THREE.Vector2()) });
     P.resolve = this.sm(`varying vec2 vUv;${recon}${COMMON}${SKY}
-      uniform sampler2D tCol,tAO;uniform float uFogDen,uCaust,uWet;uniform vec3 uFogTint,uWaterAbs,uWaterDeep,uWaterShal;${UFOG}
+      uniform sampler2D tCol,tAO;uniform float uFogDen,uCaust,uWet;uniform vec3 uFogTint,uWaterAbs,uWaterDeep,uWaterShal;uniform vec2 uMist;${UFOG}
       void main(){vec4 c4=texture2D(tCol,vUv);vec3 c=max(c4.rgb,vec3(0.));float d=texture2D(tDepth,vUv).r;gl_FragDepth=d;vec3 p=wpos(vUv,d);vec3 v=p-uCam;float dist=length(v);vec3 dir=v/dist;bool sky=d>=.99999;
         if(!sky){float ao=texture2D(tAO,vUv).r;c*=mix(vec3(ao),vec3(1.),c*.35*ao);
           float g=groundH(p.xz);float iw=inWreck(p);
           float below=(uWaterY-p.y);if(below>0.&&g<1.5){ // submerged: light absorbed on the way down, caustics focus what is left
             vec2 cu=p.xz*.16+uSunDir.xz/max(.35,uSunDir.y)*below*.16;float t=uTime*.035;float k=min(texture2D(uFx,cu+vec2(t,t*.6)).r,texture2D(uFx,cu*1.31-vec2(t*.8,-t)).r);float up=smoothstep(.0,.35,below);
-            c*=exp(-below*uWaterAbs*.8)*.8;c*=1.+(1.-iw)*uCaust*up*exp(-below*.13)*(k*4.2-.22);}
+            c*=exp(-below*uWaterAbs*.8)*.8;c*=1.+(1.-iw)*uCaust*up*exp(-below*.13)*(k*6.5-.3)*mix(1.,1.6,uUnder);c*=mix(vec3(1.),vec3(.34,.52,.58),uUnder);}
           else if(p.y<.55+uWet*50.){float w=smoothstep(.55,.05,p.y)*(1.-iw)*smoothstep(3.,1.,g);c*=1.-.35*w;}
-          if(uUnder<.5){float hf=exp(-max(p.y,0.)*.012);float f=1.-exp(-pow(dist*uFogDen*(.45+.55*hf),1.25));f=min(f,.94);vec3 fd=normalize(vec3(dir.x,max(dir.y,.035),dir.z));vec3 fc=skyCol(fd,6.)*uFogTint;fc+=uSunCol*.05*pow(max(dot(dir,uSunDir),0.),10.);c=mix(c,fc,f);}
+          if(uUnder<.5){float hf=exp(-max(p.y,0.)*.012);float f=1.-exp(-pow(dist*uFogDen*(.45+.55*hf),1.25));f=min(f,.94);vec3 fd=normalize(vec3(dir.x,max(dir.y,.035),dir.z));vec3 fc=skyCol(fd,6.)*uFogTint;fc+=uSunCol*.05*pow(max(dot(dir,uSunDir),0.),10.);float mh=exp(-max(p.y-uMist.y,0.)*.16);float md=1.-exp(-max(0.,dist-6.)*.011*uMist.x);float mn=texture2D(uFx,p.xz*.0075+uTime*vec2(.0035,.0018)).g;float m=sky?0.:md*mh*smoothstep(.2,.75,mn+.12);vec3 mc=uAmb*.42+uSunCol*(.05+.16*pow(max(dot(dir,uSunDir),0.),5.));c=mix(c,mc,min(m,.72));c=mix(c,fc,f);}
         }
         if(uUnder>.5){float w=dist;if(dir.y>0.001)w=min(w,max(0.,uWaterY-uCam.y)/dir.y);if(sky)w=900.;{vec3 T=exp(-w*(uWaterAbs*.75+.022));vec3 sc=ufog(dir);c=c*T+sc*(1.-T);}}
         gl_FragColor=vec4(min(c,vec3(60.)),1.);}`, { ...U, ...cam, tCol: n, tAO: u(null), tDepth: u(null) }, { depthTest: true, depthWrite: true, depthFunc: THREE.AlwaysDepth });
@@ -154,8 +154,8 @@ export class Gfx {
           vec2 sl=vSl/(1.+D*.008)+((a1+a2.yx)*.78*fa+(b1+b2.yx)*.42*fb)*calm*(.55+.45*min(uWave,2.));vec2 dsl=(texture2D(uWB,p*.93+vec2(t*.11,-t*.09)).rg-.5+(texture2D(uWB,p.yx*1.7-vec2(t*.13,t*.1)).rg-.5)*.8)*.34*calm/(1.+D*.07);float gst=texture2D(uFx,p*.006-t*vec2(.012,.006)).g;sl=sl*mix(.65,1.35,gst)+dsl*mix(.5,1.5,gst);
           vec3 N=normalize(vec3(-sl.x,1.,-sl.y));vec2 suv=gl_FragCoord.xy/uRes;float wz=lin(gl_FragCoord.z);
           vec3 L=uSunDir;vec3 lit=uSunCol*.16+uAmb*.55;
-          if(!gl_FrontFacing&&uUnder>.5){ // seen from below: Snell window
-            vec3 n=-N;float c=dot(V,n);float k=1.-1.77*(1.-c*c);vec2 off=N.xz*.09;float dp=max(0.,-uCam.y);vec3 T=exp(-D*(uWaterAbs*.75+.022));vec3 sc=ufog(-V);
+          if(uUnder>.5){ // seen from below: Snell window
+            vec3 n=-N;float c=max(0.,dot(V,n));float k=1.-1.77*(1.-c*c);vec2 off=N.xz*.09;float dp=max(0.,-uCam.y);vec3 T=exp(-D*(uWaterAbs*.75+.022));vec3 sc=ufog(-V);
             vec3 col=sc;if(k>0.){vec3 r=normalize(refract(-V,n,1.33));vec3 sk=skyCol(vec3(r.x,abs(r.y),r.z),1.);sk+=uSunCol*2.*pow(max(dot(r,L),0.),90.);float dd=texture2D(tDepth,suv+off).r;if(dd<.99999)sk=mix(sk,texture2D(tCol,suv+off).rgb,.8);col=mix(col,sk,smoothstep(0.,.28,k)*.85);}
             gl_FragColor=vec4(col*T+sc*(1.-T),1.);return;}
           float d0=lin(texture2D(tDepth,suv).r);float th=max(0.,d0-wz)*D/wz;
@@ -174,8 +174,8 @@ export class Gfx {
           vec2 fw=vec2(sin(p.y*.7+t*.5),cos(p.x*.6+t*.4))*.05;float f1=texture2D(uFoam,p*.13+fw+vec2(t*.01,-t*.007)).r,f2=texture2D(uFoam,p*.47-fw).r;float ft=mix(f1,f2,.42);float nz=texture2D(uFx,p*.031+t*.003).g;
           float dep=max(0.,vDep+vW.y);float swsh=smoothstep(.42+nz*.35,.0,dep);float br=brk(p,vDep);float trail=smoothstep(.0,1.,br)*(1.-smoothstep(.9,1.,br)*.0);trail=pow(br,1.6)*smoothstep(2.5,.4,vDep)*.62*(1.-inWreck(vec3(p.x,0.,p.y)));
           float cov=max(swsh*.88,trail*(.45+nz));cov=max(cov,smoothstep(.55,.95,vBr)*.95);cov=max(cov,smoothstep(.5,.0,th*max(.25,V.y))*.62*step(.3,vDep));cov=max(cov,smoothstep(.62,1.15,vCr*uWave*.55+nz*.35)*smoothstep(1.4,2.6,uWave)*.9);cov=max(cov,smoothstep(1.05,1.5,vCr+nz*.6)*.35*smoothstep(3.,6.,vDep));
-          cov*=mix(1.,.2,inWreck(vec3(p.x,0.,p.y)))*step(-30.,-vDep);float foam=smoothstep(1.-cov,1.-cov+.26,ft)*smoothstep(0.,.12,cov)*smoothstep(.0,.05,th);
-          vec3 fcol=(uSunCol*.24*(.6+.4*dot(N,L))+uAmb*.62)*(.62+.38*ft);col=mix(col,fcol,foam*.93);col+=uWaterShal*lit*vBr*.55*(1.-foam); // light through the lip of the breaker
+          cov*=smoothstep(-.3,-.05,vDep);cov*=mix(1.,.2,inWreck(vec3(p.x,0.,p.y)))*step(-30.,-vDep);float foam=smoothstep(1.-cov,1.-cov+.26,ft)*smoothstep(0.,.12,cov)*smoothstep(.0,.05,th);
+          vec3 fcol=(uSunCol*.24*(.6+.4*dot(N,L))+uAmb*.62)*(.5+.42*ft);col=mix(col,fcol,foam*.93);col+=uWaterShal*lit*vBr*.55*(1.-foam); // light through the lip of the breaker
           float f=1.-exp(-pow(D*uFogDen,1.25));vec3 dir=-V;vec3 fc=skyCol(normalize(vec3(dir.x,.035,dir.z)),5.)*uFogTint+uSunCol*.05*pow(max(dot(dir,L),0.),10.);col=mix(col,fc,min(f,.97));col=mix(col,fc,smoothstep(1500.,2550.,D));
           gl_FragColor=vec4(min(col,vec3(40.)),1.);}`,
     });
@@ -185,7 +185,7 @@ export class Gfx {
     const w = innerWidth, h = innerHeight; this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.alloc();
   }
   alloc() {
-    const dpr = Math.min(devicePixelRatio || 1, this.q.px) * this.scale; this.r.setPixelRatio(dpr); this.r.setSize(innerWidth, innerHeight, false); const v = new THREE.Vector2(); this.r.getDrawingBufferSize(v); const W = v.x, H = v.y;
+    const dpr = Math.min(devicePixelRatio || 1, Math.sqrt(this.q.mp * 1e6 / (innerWidth * innerHeight))) * this.scale; this.r.setPixelRatio(dpr); this.r.setSize(innerWidth, innerHeight, false); const v = new THREE.Vector2(); this.r.getDrawingBufferSize(v); const W = v.x, H = v.y;
     for (const k in this.rt || {}) for (const x of [].concat(this.rt[k])) x.dispose();
     const o = { type: THREE.HalfFloatType, generateMipmaps: false }; const dt = () => { const d = new THREE.DepthTexture(W, H, THREE.UnsignedIntType); d.format = THREE.DepthFormat; return d; };
     const hw = Math.max(1, W >> 1), hh = Math.max(1, H >> 1);
