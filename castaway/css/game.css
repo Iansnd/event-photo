@@ -76,3 +76,5 @@ aside{width:clamp(172px,30%,250px);padding:14px;border-left:1px solid var(--line
 @media (orientation:portrait) and (max-width:600px){#quest{max-width:calc(100vw - 145px)}#clock{position:absolute;right:4px;top:52px}#toasts{top:calc(var(--t) + 82px)}#low{bottom:calc(var(--b) + 190px)}#prompt{bottom:calc(var(--b) + 276px);max-width:86vw}.body{flex-direction:column}aside{width:100%;border-left:0;border-top:1px solid var(--line);max-height:44%}aside img{display:none}aside .pri{margin-top:4px}}
 @media (min-width:1000px) and (min-height:700px){#act{transform:scale(1.15);transform-origin:100% 100%}#quest h2{font-size:25px}#quest li{font-size:16px}}
 @media (prefers-reduced-motion:reduce){.toast,#breath.low,.v.low{animation:none}}
+
+.cred{font-size:12.5px;line-height:1.5;color:var(--dim);margin:12px 0 2px}.cred a{color:inherit}
