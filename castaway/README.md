@@ -21,6 +21,6 @@ Picture quality (Battery saver, Phone, iPad, Desktop) is picked from the device,
 - Banana plant: Nzr.3d, https://sketchfab.com/3d-models/3b658ecad29f4d9a9606dbf8fea7c9bb, CC BY 4.0 (decimated)
 - Kapok and banyan: generated for this game, using Poly Haven bark and leaves
 - Plants, rocks, props, skies and ground textures: Poly Haven, CC0
-- Jack: MakeHuman, CC0. Animation: Quaternius, CC0
+- Jack: character and walking, running and idle motion capture from Microsoft Rocketbox, MIT (`vendor/rocketbox-license.txt`), retextured. Action clips: Quaternius, CC0
 - Fish: BarramundiFish, Microsoft via Khronos glTF samples, CC0
 - three.js: MIT
