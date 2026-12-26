@@ -40,16 +40,16 @@ export function lampify(m, W) {
 }
 // Paint, lacquer and leather with a little life in them: handled edges, salt, grime in the low places
 export function coat(A, c, r = .55, me = 0, o = {}) {
-  const m = new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: me, side: o.side || 0 }), x = v => (+v || 0).toFixed(2), g = x(o.grime ?? .4), ru = x(o.rust), wv = x(o.weave), gr = x(o.grain), cs = +(o.crease ?? (o.weave ? .8 : 0)); m.userData.fab = !!o.weave;
-  m.onBeforeCompile = S => { lit(S); S.uniforms.tRu = { value: A.t.rust }; S.uniforms.tCn = { value: A.t.cloth_n }; S.uniforms.tPl = { value: A.t.plank }; S.uniforms.tCr = { value: A.t.crease_n }; S.vertexShader = 'varying vec3 vRp,vRn;\n' + S.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvRp=position;vRn=normal;');
-    S.fragmentShader = 'varying vec3 vRp,vRn;uniform sampler2D tRu,tCn,tPl,tCr;float gG,gG2,gCh;vec3 gB;\n' + S.fragmentShader.replace('#include <map_fragment>', `vec3 an=abs(normalize(vRn));vec2 w=an.y>.6?vRp.xz:an.x>an.z?vRp.zy:vRp.xy;gG=texture2D(tRu,w*.33+vRp.xz*.05).r;gG2=texture2D(tRu,w*1.4).r;gB=vec3(0.);gCh=.5;diffuseColor.rgb*=1.+${g}*(gG*.9+gG2*.7-.85);` + (cs ? `
+  const m = new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: me, side: o.side || 0 }), x = v => (+v || 0).toFixed(2), g = x(o.grime ?? .4), ru = x(o.rust), gr = x(o.grain), cs = +(o.crease ?? (o.weave ? .8 : 0)); m.userData.fab = !!o.weave;
+  m.onBeforeCompile = S => { lit(S); S.uniforms.uCo = { value: new THREE.Vector4(+g, +ru, +gr, cs) }; S.uniforms.uCw = { value: (o.weave || .12) * .9 }; S.uniforms.tRu = { value: A.t.rust }; S.uniforms.tCn = { value: A.t.cloth_n }; S.uniforms.tPl = { value: A.t.plank }; S.uniforms.tCr = { value: A.t.crease_n }; S.vertexShader = 'varying vec3 vRp,vRn;\n' + S.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvRp=position;vRn=normal;');
+    S.fragmentShader = 'uniform vec4 uCo;uniform float uCw;varying vec3 vRp,vRn;uniform sampler2D tRu,tCn,tPl,tCr;float gG,gG2,gCh;vec3 gB;\n' + S.fragmentShader.replace('#include <map_fragment>', `vec3 an=abs(normalize(vRn));vec2 w=an.y>.6?vRp.xz:an.x>an.z?vRp.zy:vRp.xy;gG=texture2D(tRu,w*.33+vRp.xz*.05).r;gG2=texture2D(tRu,w*1.4).r;gB=vec3(0.);gCh=.5;diffuseColor.rgb*=1.+uCo.x*(gG*.9+gG2*.7-.85);` + (cs ? `
       {vec3 b=pow(an,vec3(4.));b/=b.x+b.y+b.z;gCh=0.;vec3 t1,t2;vec2 e,f;
-      #define FOLD(W,B,X,Y) if(B>.04){t1=texture2D(tCr,W*.52+.13).rgb;t2=texture2D(tCr,mat2(.6,.8,-.8,.6)*W*1.5).rgb;f=texture2D(tCn,W*7.).rg*2.-1.;e=(t1.rg*2.-1.)*1.0+(t2.rg*2.-1.)*.28;e=e*${x(cs)}+f*${x((o.weave || .12) * .9)};gB+=B*(X*e.x+Y*e.y);gCh+=B*(t1.b*.65+t2.b*.35);}
+      #define FOLD(W,B,X,Y) if(B>.04){t1=texture2D(tCr,W*.52+.13).rgb;t2=texture2D(tCr,mat2(.6,.8,-.8,.6)*W*1.5).rgb;f=texture2D(tCn,W*7.).rg*2.-1.;e=(t1.rg*2.-1.)*1.0+(t2.rg*2.-1.)*.28;e=e*uCo.w+f*uCw;gB+=B*(X*e.x+Y*e.y);gCh+=B*(t1.b*.65+t2.b*.35);}
       FOLD(vRp.xz,b.y,vec3(1.,0.,0.),vec3(0.,0.,1.)) FOLD(vRp.zy,b.x,vec3(0.,0.,1.),vec3(0.,1.,0.)) FOLD(vRp.xy,b.z,vec3(1.,0.,0.),vec3(0.,1.,0.))}
-      diffuseColor.rgb*=mix(1.,.62+.62*gCh,${x(Math.min(1, cs))});` : '') + (o.grain ? `
-      {vec2 pw=w.yx*vec2(.9,.4);float p=texture2D(tPl,pw).g,p2=texture2D(tPl,pw*vec2(3.1,.7)).g;diffuseColor.rgb*=1.+${gr}*(p*2.2+p2*.8-1.3);gG2=mix(gG2,p2,.5);}` : '') + (o.rust ? `
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.20,.085,.035)*(.5+gG2),smoothstep(1.-${ru},1.06-${ru}*.8,gG*.6+gG2*.5));` : '')).replace('#include <roughnessmap_fragment>', `float roughnessFactor=clamp(roughness+(gG-.4)*.3+(gG2-.4)*.22,.05,1.);`).replace('#include <normal_fragment_maps>', cs ? 'normal=normalize(normal+faceDirection*(viewMatrix*vec4(gB*mat3(uShip),0.)).xyz);' : ''); };
-  m.customProgramCacheKey = () => 'coat' + [g, ru, wv, gr, x(cs)]; return m;
+      diffuseColor.rgb*=mix(1.,.62+.62*gCh,min(1.,uCo.w));` : '') + (o.grain ? `
+      {vec2 pw=w.yx*vec2(.9,.4);float p=texture2D(tPl,pw).g,p2=texture2D(tPl,pw*vec2(3.1,.7)).g;diffuseColor.rgb*=1.+uCo.z*(p*2.2+p2*.8-1.3);gG2=mix(gG2,p2,.5);}` : '') + (o.rust ? `
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.20,.085,.035)*(.5+gG2),smoothstep(1.-uCo.y,1.06-uCo.y*.8,gG*.6+gG2*.5));` : '')).replace('#include <roughnessmap_fragment>', `float roughnessFactor=clamp(roughness+(gG-.4)*.3+(gG2-.4)*.22,.05,1.);`).replace('#include <normal_fragment_maps>', cs ? 'normal=normalize(normal+faceDirection*(viewMatrix*vec4(gB*mat3(uShip),0.)).xyz);' : ''); };
+  m.customProgramCacheKey = () => 'coat' + [cs ? 1 : 0, o.grain ? 1 : 0, o.rust ? 1 : 0]; return m;
 }
 function picture(A) {
   const m = new THREE.MeshStandardMaterial({ roughness: .55 }); m.onBeforeCompile = S => { lit(S); S.uniforms.tRu = { value: A.t.rust }; S.vertexShader = 'varying vec3 vRp,vRn;\n' + S.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvRp=position;vRn=normal;');
