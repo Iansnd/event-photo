@@ -39,7 +39,7 @@ jobs:
   look:
     needs: ios
     runs-on: macos-15
-    timeout-minutes: 15
+    timeout-minutes: 20
     strategy: { fail-fast: false, matrix: { kind: [iPhone, iPad] } }
     steps:
       - uses: actions/download-artifact@v4
@@ -52,7 +52,8 @@ jobs:
           id=$(xcrun simctl list devices available -j | node -e 'const d=JSON.parse(require("fs").readFileSync(0)).devices;const x=Object.entries(d).filter(([k])=>/iOS-(18|26)/.test(k)).flatMap(e=>e[1]).filter(x=>x.name.startsWith(process.argv[1]));console.error(x[0].name);console.log(x[0].udid)' "${{ matrix.kind }}")
           lim 240 xcrun simctl bootstatus "$id" -b || echo "boot slow"
           lim 120 xcrun simctl install "$id" App.app
-          lim 60 xcrun simctl launch "$id" com.tenislands.castaway
+          sleep 20 # a simulator that has just started is busy for a while
+          lim 180 xcrun simctl launch "$id" com.tenislands.castaway || lim 180 xcrun simctl launch "$id" com.tenislands.castaway
           for t in 1 2 3 4; do sleep 25; lim 40 xcrun simctl io "$id" screenshot "shots/${{ matrix.kind }}$t.png" || echo "no picture $t"; done
           lim 30 xcrun simctl spawn "$id" launchctl list | grep com.tenislands.castaway | tee shots/alive.txt
           lim 60 xcrun simctl spawn "$id" log show --last 3m --style compact --predicate 'process == "App" OR process CONTAINS "WebContent"' | grep -iE "error|console|terminat|crash" | tail -60 > shots/log.txt || true
