@@ -24,23 +24,9 @@ jobs:
       - run: npm run sync
       - name: Build for the iPhone and iPad simulator
         run: xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet
-      - name: Start it on an iPhone and an iPad and take pictures
-        run: |
-          mkdir -p shots
-          for kind in iPhone iPad; do
-            id=$(xcrun simctl list devices available -j | node -e 'const d=JSON.parse(require("fs").readFileSync(0)).devices;console.log(Object.values(d).flat().filter(x=>x.name.startsWith(process.argv[1])).pop().udid)' "$kind")
-            xcrun simctl boot "$id" || true
-            xcrun simctl bootstatus "$id" -b
-            xcrun simctl install "$id" build/Build/Products/Debug-iphonesimulator/App.app
-            xcrun simctl launch "$id" com.tenislands.castaway
-            sleep 75
-            xcrun simctl io "$id" screenshot "shots/$kind.png"
-            xcrun simctl spawn "$id" launchctl list | grep com.tenislands.castaway
-            xcrun simctl shutdown "$id"
-          done
+      - run: tar -C build/Build/Products/Debug-iphonesimulator -cf app.tar App.app
       - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: pictures, path: castaway-app/shots, if-no-files-found: ignore }
+        with: { name: simulator-app, path: castaway-app/app.tar, retention-days: 3 }
       - name: Send to TestFlight
         if: env.ASC_KEY_P8 != ''
         run: |
@@ -50,3 +36,26 @@ jobs:
           printf '<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict><key>method</key><string>app-store-connect</string><key>destination</key><string>upload</string><key>teamID</key><string>%s</string></dict></plist>' "$APPLE_TEAM_ID" > build/export.plist
           xcodebuild -exportArchive -archivePath build/Castaway.xcarchive -exportOptionsPlist build/export.plist -exportPath build/out "${auth[@]}"
           rm -f "$key"
+  look:
+    needs: ios
+    runs-on: macos-15
+    timeout-minutes: 15
+    strategy: { fail-fast: false, matrix: { kind: [iPhone, iPad] } }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: simulator-app }
+      - name: Start it and take pictures
+        run: |
+          mkdir shots; tar -xf app.tar
+          lim() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+          xcrun simctl list devices available > shots/devices.txt
+          id=$(xcrun simctl list devices available -j | node -e 'const d=JSON.parse(require("fs").readFileSync(0)).devices;const x=Object.entries(d).filter(([k])=>/iOS-(18|26)/.test(k)).flatMap(e=>e[1]).filter(x=>x.name.startsWith(process.argv[1]));console.error(x[0].name);console.log(x[0].udid)' "${{ matrix.kind }}")
+          lim 240 xcrun simctl bootstatus "$id" -b || echo "boot slow"
+          lim 120 xcrun simctl install "$id" App.app
+          lim 60 xcrun simctl launch "$id" com.tenislands.castaway
+          for t in 1 2 3 4; do sleep 25; lim 40 xcrun simctl io "$id" screenshot "shots/${{ matrix.kind }}$t.png" || echo "no picture $t"; done
+          lim 30 xcrun simctl spawn "$id" launchctl list | grep com.tenislands.castaway | tee shots/alive.txt
+          lim 60 xcrun simctl spawn "$id" log show --last 3m --style compact --predicate 'process == "App" OR process CONTAINS "WebContent"' | grep -iE "error|console|terminat|crash" | tail -60 > shots/log.txt || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'pictures-${{ matrix.kind }}', path: shots }
