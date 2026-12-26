@@ -113,8 +113,8 @@ export class Gfx {
         if(!sky){float ao=texture2D(tAO,vUv).r;c*=mix(vec3(ao),vec3(1.),c*.35*ao);
           float g=groundH(p.xz);float iw=inWreck(p);
           float below=(uWaterY-p.y);if(below>0.&&g<1.5){ // submerged: light absorbed on the way down, caustics focus what is left
-            vec2 cu=p.xz*.16+uSunDir.xz/max(.35,uSunDir.y)*below*.16;float t=uTime*.035;float k=min(texture2D(uFx,cu+vec2(t,t*.6)).r,texture2D(uFx,cu*1.31-vec2(t*.8,-t)).r);float up=smoothstep(.0,.35,below);
-            c*=exp(-below*uWaterAbs*.8)*.8;c*=1.+(1.-iw)*uCaust*up*exp(-below*.13)*(k*6.5-.3)*mix(1.,1.6,uUnder);c*=mix(vec3(1.),vec3(.34,.52,.58),uUnder);}
+            vec2 cu=p.xz*.16+uSunDir.xz/max(.35,uSunDir.y)*below*.16;float t=uTime*.035;vec2 cq=(texture2D(uFx,cu*.35+t).rg-.5)*.10;float k1=texture2D(uFx,cu*.9+cq+vec2(t,t*.6)).b,k2=texture2D(uFx,cu.yx*1.23-cq-vec2(t*.8,-t)).b,k=k1*.62+k2*.50+k1*k2*1.1+min(texture2D(uFx,cu*1.7+cq).r,.6)*.16;float up=smoothstep(.0,.35,below);
+            c*=exp(-below*uWaterAbs*.8)*.8;c*=1.+(1.-iw)*uCaust*up*exp(-below*.13)*(k*2.7-.34)*mix(1.,1.15,uUnder);c*=mix(vec3(1.),vec3(.44,.54,.60),uUnder);if(uUnder>.5)c+=(c*2.2+vec3(.0025,.007,.008)*uAmb)*smoothstep(.10,.0,dot(c,vec3(.33)))*(1.-iw);}
           else if(p.y<.55+uWet*50.){float w=smoothstep(.55,.05,p.y)*(1.-iw)*smoothstep(3.,1.,g);c*=1.-.35*w;}
           if(uUnder<.5){float n=texture2D(uFx,p.xz*.0060+uTime*vec2(.0035,.0018)).g*.65+texture2D(uFx,vec2(p.x+p.z,p.y*2.4)*.0042+uTime*vec2(.0022,.0004)).g*.55;vec2 o=airOD(uCam,dir,dist);float T=exp(-o.x*mix(.55,1.55,smoothstep(.25,.85,n))-o.y);vec3 hz=mix(airCol(dir),skyCol(normalize(vec3(dir.x,max(dir.y,.03),dir.z)),6.)*uFogTint,.35);c=c*T+hz*(1.-T);}
         }
@@ -159,13 +159,13 @@ export class Gfx {
           vec3 L=uSunDir;vec3 lit=uSunCol*.16+uAmb*.55;
           if(uUnder>.5){ // seen from below: Snell window
             vec3 n=-N;float c=max(0.,dot(V,n));float k=1.-1.77*(1.-c*c);vec2 off=N.xz*.09;float dp=max(0.,-uCam.y);vec3 T=exp(-D*(uWaterAbs*.75+.022));vec3 sc=ufog(-V);
-            vec3 col=sc;if(k>0.){vec3 r=normalize(refract(-V,n,1.33));vec3 sk=skyCol(vec3(r.x,abs(r.y),r.z),1.);sk+=uSunCol*2.*pow(max(dot(r,L),0.),90.);float dd=texture2D(tDepth,suv+off).r;if(dd<.99999)sk=mix(sk,texture2D(tCol,suv+off).rgb,.8);{float iw=inWreck(vec3(vW.x,-.5,vW.z));sk=mix(sk,dd<.99999?texture2D(tCol,suv+off*.6).rgb:uAmb*.05,iw);k=max(k,iw*.25);}col=mix(col,sk,smoothstep(0.,.28,k)*.85);}
+            vec3 col=sc*(.72+1.25*smoothstep(.03,.34,length(N.xz-vec2(.05)))+.9*pow(max(dot(normalize(N.xz+1e-4),normalize(L.xz+1e-4)),0.),3.)*smoothstep(.05,.3,length(N.xz)));if(k>0.){vec3 r=normalize(refract(-V,n,1.33));vec3 sk=skyCol(vec3(r.x,abs(r.y),r.z),1.);sk+=uSunCol*2.*pow(max(dot(r,L),0.),90.);float dd=texture2D(tDepth,suv+off).r;if(dd<.99999)sk=mix(sk,texture2D(tCol,suv+off).rgb,.8);{float iw=inWreck(vec3(vW.x,-.5,vW.z));sk=mix(sk,dd<.99999?texture2D(tCol,suv+off*.6).rgb:uAmb*.05,iw);k=max(k,iw*.25);}col=mix(col,sk,smoothstep(0.,.28,k)*.85);}
             gl_FragColor=vec4(col*T+sc*(1.-T),1.);return;}
           float d0=lin(texture2D(tDepth,suv).r);float th=max(0.,d0-wz)*D/wz;
           vec2 sm=(vSl*.6+(a1+a2.yx)*.34)*calm;vec2 off=-sm*vec2(1.,.8)*.20*min(1.,th*.35)/(1.+wz*.10);float d1=lin(texture2D(tDepth,suv+off).r);if(d1<wz+.02){off=vec2(0.);d1=d0;}
           float tk=max(0.,d1-wz)*D/wz;vec3 bed=texture2D(tCol,suv+off).rgb;float rfn=texture2D(uFx,p*.0085+.17).g*.62+texture2D(uFx,p*.031).g*.38;float reef=smoothstep(.50,.60,rfn)*smoothstep(1.1,2.6,vDep)*smoothstep(13.,6.,vDep)*smoothstep(.55,.9,tk*V.y/max(vDep,.1))*(1.-inWreck(vec3(p.x,0.,p.y)));bed*=mix(vec3(1.),vec3(.20,.30,.27),reef*.85);vec3 T=exp(-tk*uWaterAbs);
-          float sh=exp(-max(vDep,0.)*.17);vec3 scat=mix(uWaterDeep*vec3(.8,1.05,1.35),uWaterShal,sh*.85)*(1.-.35*reef);float sss=pow(max(dot(V,-normalize(L+N*.35)),0.),3.)*max(0.,vCr+.25);
-          vec3 body=(scat+uWaterShal*sss*1.4)*lit;vec3 col=bed*T+body*(1.-T);
+          float sh=exp(-max(vDep,0.)*.17);float milk=smoothstep(.15,1.6,vDep)*exp(-max(vDep-1.,0.)*.13)*(1.-inWreck(vec3(p.x,0.,p.y)))*(1.-.75*reef);vec3 scat=mix(uWaterDeep*vec3(.8,1.05,1.35),uWaterShal,sh*.85)*(1.-.35*reef);float sss=pow(max(dot(V,-normalize(L+N*.35)),0.),3.)*max(0.,vCr+.25);
+          vec3 body=(scat+uWaterShal*sss*1.4)*lit;vec3 col=bed*T+body*(1.-T);col=mix(col,(uWaterShal*vec3(1.5,1.55,1.28)+vec3(.055,.085,.062))*lit*(.80+.4*rfn),milk*.46*(.22+.78*smoothstep(3.,26.,D))*(1.-exp(-tk*.55)));
           vec3 Ns=normalize(vec3(-mix(sl.x,sm.x,.45),1.,-mix(sl.y,sm.y,.45)));float NV=max(dot(Ns,V),.001);float F=.02+.98*pow(1.-NV,5.);F*=1.-.48*smoothstep(15.,260.,D);
           vec3 R=reflect(-V,Ns);R.y=sqrt(R.y*R.y+.02);R=normalize(R);vec3 rf=skyCol(R,4.6);rf/=1.+max(0.,dot(rf,vec3(.3,.6,.1))-.55)*.9;
           #if SSR_N>0
@@ -177,7 +177,7 @@ export class Gfx {
           vec2 fw=vec2(sin(p.y*.7+t*.5),cos(p.x*.6+t*.4))*.05;float f1=texture2D(uFoam,p*.13+fw+vec2(t*.01,-t*.007)).r,f2=texture2D(uFoam,p*.47-fw).r;float ft=mix(f1,f2,.42);float nz=texture2D(uFx,p*.031+t*.003).g;
           float dep=max(0.,vDep+vW.y);float swsh=smoothstep(.42+nz*.35,.0,dep);float br=brk(p,vDep);float trail=smoothstep(.0,1.,br)*(1.-smoothstep(.9,1.,br)*.0);trail=pow(br,1.8)*smoothstep(3.3,.5,vDep)*.95*(1.-inWreck(vec3(p.x,0.,p.y)));
           float cov=max(swsh*.6,trail*(.25+nz*.8));cov=max(cov,smoothstep(.6,1.,vBr)*.8);cov=max(cov,smoothstep(.34,.0,th*max(.25,V.y))*.42*step(.3,vDep));cov=max(cov,smoothstep(.62,1.15,vCr*uWave*.55+nz*.35)*smoothstep(1.4,2.6,uWave)*.9);
-          cov*=smoothstep(-.3,-.05,vDep);cov*=mix(1.,.2,inWreck(vec3(p.x,0.,p.y)))*step(-30.,-vDep);float foam=smoothstep(1.-cov,1.-cov+.26,ft)*smoothstep(0.,.12,cov)*smoothstep(.0,.05,th);
+          cov*=smoothstep(-.3,-.05,vDep);cov*=mix(1.,.2,inWreck(vec3(p.x,0.,p.y)))*step(-30.,-vDep);float foam=smoothstep(1.-cov,1.-cov+.26,ft)*smoothstep(0.,.12,cov)*smoothstep(.0,.05,th);float iwf=1.-inWreck(vec3(p.x,0.,p.y));vec2 lw=p+(a1+a2.yx)*2.2+fw*8.;float lc=max(texture2D(uFx,lw*.085).r,texture2D(uFx,lw.yx*.19+.3).r*.72);float lz=smoothstep(4.6,1.2,vDep)*smoothstep(-.1,.35,vDep)*(.18+.82*pow(br,.7))*smoothstep(.30,.62,nz+.12)*iwf*smoothstep(.0,.1,th);foam=max(foam,lz*smoothstep(.42,.86,lc)*.85/(1.+D*.006));
           vec3 fcol=(uSunCol*.17*(.6+.4*dot(N,L))+uAmb*.45)*(.62+.62*ft*ft+.12*f2);col=mix(col,fcol,foam*(.55+.38*smoothstep(.35,.75,ft)));col+=uWaterShal*lit*vBr*.55*(1.-foam); // light through the lip of the breaker
           vec3 dir=-V;vec2 o=airOD(uCam,dir,D);float n=texture2D(uFx,p*.0060+uTime*vec2(.0035,.0018)).g*.65+.28;float Tr=exp(-o.x*mix(.55,1.55,smoothstep(.25,.85,n))-o.y);vec3 hz=mix(airCol(dir),skyCol(normalize(vec3(dir.x,.03,dir.z)),6.)*uFogTint,.35);col=col*Tr+hz*(1.-Tr);col=mix(col,hz,smoothstep(1500.,2550.,D));
           gl_FragColor=vec4(min(col,vec3(40.)),1.);}`,

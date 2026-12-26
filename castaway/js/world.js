@@ -82,7 +82,7 @@ export class World {
     const G = this.G, P = G.player, c = V(P.pos.x, P.pos.y + (P.swim ? 1.1 : .7), P.pos.z), fx = Math.sin(P.yaw), fz = Math.cos(P.yaw); let best = null, bs = 1e9; const inW = this.wreck && this.wreck.within(this.wreck.local(c), 1);
     const see = (t, p, r) => { const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz); if (d > r || Math.abs(p.y - c.y) > (P.swim ? 2 : 1.9)) return; const f = d > .3 ? (dx * fx + dz * fz) / d : 1, s = d - f * .7 + (t.w || 0); if (s >= bs) return; const i = this.info(t); if (!i) return; if (inW && t.ship && t.k !== 'door') { const a = this.wreck.local(c), b = this.wreck.local(V(p.x, p.y + .25, p.z)); if (this.wreck.ray(a, b) < .72) return; } bs = s + (i.ok ? 0 : .8); best = { t, ...i, p }; };
     for (const t of this.things) if (t.on && Math.abs(t.p.x - c.x) < 4 && Math.abs(t.p.z - c.z) < 4) see(t, t.p, t.r);
-    for (const a of this.animals.list) if (a.on && Math.abs(a.p.x - c.x) < 4 && Math.abs(a.p.z - c.z) < 4 && a.k !== 'gull') see({ k: 'animal', a, w: -.4 }, a.p, a.k === 'shark' ? 3.3 : a.k === 'fish' ? 2.8 : a.k === 'boar' ? 2.7 : 1.8);
+    for (const a of this.animals.list) if (a.on && Math.abs(a.p.x - c.x) < 4 && Math.abs(a.p.z - c.z) < 4 && a.k !== 'gull') see({ k: 'animal', a, w: a.k === 'fish' ? .45 : -.4 }, a.p, a.k === 'shark' ? 3.3 : a.k === 'fish' ? 2.8 : a.k === 'boar' ? 2.7 : 1.8);
     if (this.isl.pond) { const p = this.isl.pond, d = Math.hypot(p.x - c.x, p.z - c.z); if (d < p.r + 1.6) { const q = V(p.x + (c.x - p.x) / d * Math.max(0, d - 1), p.y, p.z + (c.z - p.z) / d * Math.max(0, d - 1)); see({ k: 'spring', w: .4 }, q, 3); } }
     if (!P.swim) this.flora.near(P.pos.x, P.pos.z, it => { if (/^tree|^palm[012]/.test(it.k) && Math.abs(it.y - P.pos.y) < 2) see({ k: 'tree', it, w: G.has('axe') ? .5 : 1.2 }, V(it.x, P.pos.y + .7, it.z), it.r + 1.5); });
     return best;
@@ -140,7 +140,7 @@ export class World {
   }
   // ---- frame ----
   update(dt, cam) {
-    const G = this.G, P = G.player, now = U.uTime.value, S = G.env.storm; this.wreck?.update(dt); this.wreck?.sl.update(dt, cam.position); this.wreck?.flood.update(dt, cam.position, P, G); this.phys.update(dt); this.animals.update(dt); this.gullWrath = Math.max(0, this.gullWrath - dt);
+    const G = this.G, P = G.player, now = U.uTime.value, S = G.env.storm; this.wreck?.update(dt, cam.position); this.wreck?.sl.update(dt, cam.position); this.wreck?.flood.update(dt, cam.position, P, G); this.phys.update(dt); this.animals.update(dt); this.gullWrath = Math.max(0, this.gullWrath - dt);
     for (let i = this.resp.length - 1; i >= 0; i--) if ((this.resp[i][0] -= dt) < 0) { this.res(this.resp[i][1]); this.resp.splice(i, 1); }
     this.washT = (this.washT ?? 170) - dt; if (this.washT < 0) { this.washT = 170; if (this.things.filter(t => t.on && t.wash).length < 7) this.shore(); }
     if ((this.cullT -= dt) < 0) { this.cullT = .4; const f = 62 * (G.gfx.q.far + .3); for (const t of this.things) if (t.o && t.on) { const d = t.p.distanceTo(cam.position); t.o.visible = d < (t.small ? f * .75 : t.k === 'site' ? (t.built ? 400 : 45) : f * 1.6) && !(t.k === 'site' && !t.built && ((t.after && !G.flags[t.after]) || t.on === false)); } if (this.wreck) { const l = this.wreck.local(cam.position); this.wreck.fg.visible = l.length() < 42; } this.mk = {}; }

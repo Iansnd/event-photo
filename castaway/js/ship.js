@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng, noise, clamp } from './terrain.js';
 import { lit, U } from './gfx.js';
 import { roomMats, dress } from './shipdetail.js';
+import { topside, flatten } from './topside.js';
 
 export class Geo { // batches boxes / quads per material with metre-scaled UVs
   constructor() { this.m = {}; }
@@ -118,7 +119,7 @@ export const ROOMS = [[20, 28], [10, 19.5], [0, 9.5], [-10, -.5], [-20, -10.5]];
 export class Wreck {
   constructor(A, pos, yaw, shN = 0) {
     this.A = A; this.g = new THREE.Group(); this.g.position.copy(pos); this.g.rotation.set(.055, yaw, .046, 'YXZ'); this.g.updateMatrixWorld(true); this.inv = this.g.matrixWorld.clone().invert(); this.half = new THREE.Vector3(33, 9.4, 9.6); this.center = new THREE.Vector3(-1.5, -2.9, 0);
-    this.fg = new THREE.Group(); this.g.add(this.fg); this.C = []; this.ramps = [{ x0: 28.6, x1: 40, z0: -4.6, z1: 4.6, y0: .7, y1: -2.9 }]; this.doors = []; this.lamps = []; this.spots = {}; this.lampMats = []; { const v = () => ({ value: new THREE.Vector3() }); this.light = { n: shN, uShip: { value: this.inv }, uLampT: U.uTime, tH: { value: null }, uCamL: v(), uBA: v(), uBB: v(), uPr: v() }; } const M = this.M = shipMats(A, true); roomMats(A, M); this.build(M); dress(this, M);
+    this.fg = new THREE.Group(); this.g.add(this.fg); this.C = []; this.ramps = [{ x0: 28.6, x1: 40, z0: -4.6, z1: 4.6, y0: .7, y1: -2.9 }]; this.doors = []; this.lamps = []; this.spots = {}; this.lampMats = []; { const v = () => ({ value: new THREE.Vector3() }); this.light = { n: shN, uShip: { value: this.inv }, uLampT: U.uTime, tH: { value: null }, uCamL: v(), uBA: v(), uBB: v(), uPr: v() }; } const M = this.M = shipMats(A, true); roomMats(A, M); this.build(M); const had = new Set(this.g.children); dress(this, M); this.inner = [this.fg, ...this.g.children.filter(o => !had.has(o))];
   }
   col(x0, y0, z0, x1, y1, z1, o) { const c = { x0, y0, z0, x1, y1, z1, ...o }; this.C.push(c); return c; }
   build(M) {
@@ -144,8 +145,8 @@ export class Wreck {
     for (let i = 0; i < 6; i++) { const z = -1.1 + (i % 3) * .28, y = i < 3 ? 3.62 : .2; const h = g.cyl('steel', 1.5, y, z, .06, 54, 'x'); }
     // the scanned hull, broken amidships, wraps the playable decks; the bow half lies further in, rolled over on the sand
     const sm = {}; this.A.g.wreck.scene.traverse(o => { if (o.isMesh) { const n = o.name, k = /keel/.test(n) ? 'keel' : o.material.name; sm[k] = sm[k] || hullMat(this.A, o.material.map, k === 'keel'); } });
-    const half = (grp, re) => this.A.g.wreck.scene.traverse(o => { if (!o.isMesh || !re.test(o.name + '|' + o.parent.name)) return; const keel = /keel/.test(o.name); for (const s of keel ? [1] : [1, -1]) { const m = new THREE.Mesh(o.geometry, sm[keel ? 'keel' : o.material.name]); m.scale.z = s; m.castShadow = m.receiveShadow = true; m.name = 'hull'; grp.add(m); } });
-    half(this.g, /stern/); const bow = this.bow = new THREE.Group(); bow.position.set(50, .3, -30); bow.rotation.set(-.24, .82, .035, 'YXZ'); half(bow, /bow/); this.g.add(bow);
+    const half = (grp, re) => this.A.g.wreck.scene.traverse(o => { if (!o.isMesh || !re.test(o.name + '|' + o.parent.name)) return; const keel = /keel/.test(o.name); for (const s of keel ? [1] : [1, -1]) { const m = new THREE.Mesh(keel ? o.geometry : flatten(o.geometry, grp !== this.g), sm[keel ? 'keel' : o.material.name]); m.scale.z = s; m.castShadow = m.receiveShadow = true; m.name = 'hull'; grp.add(m); } });
+    half(this.g, /stern/); const bow = this.bow = new THREE.Group(); bow.position.set(50, .3, -30); bow.rotation.set(-.24, .82, .035, 'YXZ'); half(bow, /bow/); this.g.add(bow); { M.pool = new THREE.MeshStandardMaterial({ color: 0x1d5a58, roughness: .06 }); topside(g, false); const b = new Geo(); topside(b, true); bow.add(b.build(M)); }
     // storey by storey, what the break laid open: decks, cabins, hanging plate
     const lv = [[4.1, 10.5, 29], [7.1, 10.1, 28.4], [10.1, 9.4, 27.6], [13.1, 8.8, 27.2]];
     lv.forEach(([y, zz, x1], k) => { if (k) { g.box('floor', 12, y - .22, -zz, x1 + r() * .8, y, zz, .4); g.box('ceil', 12, y - .26, -zz, x1, y - .22, zz, .3); } g.box('dark', 11.8, y, -zz, 12, y + 3, zz);
@@ -177,7 +178,8 @@ export class Wreck {
   world(s) { return this.g.localToWorld(Array.isArray(s) ? new THREE.Vector3(...s) : s.clone()); }
   local(p, out) { return (out || new THREE.Vector3()).copy(p).applyMatrix4(this.inv); }
   openDoor(d, quick) { d.open = true; d.c.off = true; d.target = d.s * -1.75 * (d.s > 0 ? 1 : 1); if (quick) d.p.rotation.y = d.target; }
-  update(dt) { for (const d of this.doors) if (d.open) d.p.rotation.y += (d.target - d.p.rotation.y) * Math.min(1, dt * 4); }
+  update(dt, cam) { if (cam) { const l = this.local(cam, this.tv || (this.tv = new THREE.Vector3())), d = Math.hypot(Math.max(0, Math.abs(l.x) - 32), Math.max(0, Math.abs(l.z) - 9)), on = d < (this.innerOn ? 48 : 42); if (on !== this.innerOn) { this.innerOn = on; for (const o of this.inner) o.visible = on; } } // furnishings are only drawn when close enough to see them
+    for (const d of this.doors) if (d.open) d.p.rotation.y += (d.target - d.p.rotation.y) * Math.min(1, dt * 4); }
   within(l, m = 0) { return l.x > -32 - m && l.x < 30 + m && Math.abs(l.z) < 9.3 + m && l.y > -7.4 - m && l.y < 3.8 + m; }
   // capsule vs boxes in ship space. l = feet position. returns floor height
   collide(l, r, h, step, swim) {
