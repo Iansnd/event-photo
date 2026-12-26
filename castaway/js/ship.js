@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng, noise, clamp } from './terrain.js';
 import { lit } from './gfx.js';
+import { roomMats, dress } from './shipdetail.js';
 
 export class Geo { // batches boxes / quads per material with metre-scaled UVs
   constructor() { this.m = {}; }
@@ -84,7 +85,7 @@ export const ROOMS = [[20, 28], [10, 19.5], [0, 9.5], [-10, -.5], [-20, -10.5]];
 export class Wreck {
   constructor(A, pos, yaw) {
     this.A = A; this.g = new THREE.Group(); this.g.position.copy(pos); this.g.rotation.set(.055, yaw, .028, 'YXZ'); this.g.updateMatrixWorld(true); this.inv = this.g.matrixWorld.clone().invert(); this.half = new THREE.Vector3(33, 9.4, 9.6); this.center = new THREE.Vector3(-1.5, -2.9, 0);
-    this.fg = new THREE.Group(); this.g.add(this.fg); this.C = []; this.ramps = [{ x0: 28.6, x1: 40, z0: -4.6, z1: 4.6, y0: .7, y1: -2.9 }]; this.doors = []; this.lamps = []; this.spots = {}; const M = this.M = shipMats(A, true); this.build(M);
+    this.fg = new THREE.Group(); this.g.add(this.fg); this.C = []; this.ramps = [{ x0: 28.6, x1: 40, z0: -4.6, z1: 4.6, y0: .7, y1: -2.9 }]; this.doors = []; this.lamps = []; this.spots = {}; const M = this.M = shipMats(A, true); roomMats(A, M); this.build(M); dress(this, M);
   }
   col(x0, y0, z0, x1, y1, z1, o) { const c = { x0, y0, z0, x1, y1, z1, ...o }; this.C.push(c); return c; }
   build(M) {
@@ -125,7 +126,7 @@ export class Wreck {
     for (const [x, y] of [[24, 3.68], [4, 3.68], [-16, 3.68], [14, .28], [-8, .28]]) { g.box('lamp', x - .3, y, -.12, x + .3, y + .1, .12); this.lamps.push(this.g.localToWorld(new THREE.Vector3(x, y - .3, 0))); }
     this.g.add(g.build(M)); this.g.traverse(o => { if (o.isMesh && /wall|floor|carpet|lamp/.test(o.name)) o.castShadow = true; }); this.furnish(r);
   }
-  put(n, x, y, z, ry = 0, s = 1, solid = true, rx = 0, rz = 0) { const o = this.A.obj(n, null, s); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); this.fg.add(o); if (solid) { o.updateMatrixWorld(true); const b = new THREE.Box3(); o.traverse(m => { if (m.isMesh) { m.geometry.computeBoundingBox(); const q = m.geometry.boundingBox.clone(); q.applyMatrix4(this.inv.clone().multiply(m.matrixWorld)); b.union(q); } }); this.col(b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z); } return o; }
+  put(n, x, y, z, ry = 0, s = 1, solid = true, rx = 0, rz = 0) { if (n === 'old_bed_frame' || (n === 'painted_wooden_cabinet' && y === .7 && x !== 18) || (n === 'painted_wooden_nightstand' && x !== 5.2) || (n === 'dining_chair_02' && y === .7)) return; const o = this.A.obj(n, null, s); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); this.fg.add(o); if (solid) { o.updateMatrixWorld(true); const b = new THREE.Box3(); o.traverse(m => { if (m.isMesh) { m.geometry.computeBoundingBox(); const q = m.geometry.boundingBox.clone(); q.applyMatrix4(this.inv.clone().multiply(m.matrixWorld)); b.union(q); } }); this.col(b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z); } return o; }
   furnish(r) {
     const S = this.spots, F = .7, P = (n, ...a) => this.put(n, ...a);
     // P1 cabin 214 (the one open door): crowbar on the floor by the bed

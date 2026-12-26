@@ -18,7 +18,7 @@ export class World {
   build(idx) {
     const G = this.G, g = G.gfx, D = this.D = ISLANDS[idx]; if (this.isl) { g.scene.remove(this.isl.group); this.isl.group.traverse(o => o.geometry?.dispose()); this.isl.hTex.dispose(); this.isl.cTex.dispose(); } if (this.wreck) { g.scene.remove(this.wreck.g); this.wreck.g.traverse(o => { if (o.isMesh && o.parent === this.wreck.g) o.geometry.dispose(); }); this.wreck = null; }
     this.root.clear(); this.solids.length = 0; this.things.length = 0; this.falling.length = 0; this.phys.clear(); G.fx.clear(); if (this.pondM) g.trans.remove(this.pondM); this.pondM = null; if (this.fallM) { g.trans.remove(this.fallM); this.fallM.geometry.dispose(); } this.fallM = this.fallAt = null; this.heli = null; this.erupt = 0; this.bomb = 0; this.lava = null; this.resp = []; this.gullWrath = 0; this.r = rng(D.spec.seed * 31 + 5); this.gases = [];
-    G.env.set(D.env); G.env.update(0, false); const I = this.isl = new Island(D.spec); g.scene.add(I.build(G.A)); this.flora.populate(I, () => G.karst.build(I, this.flora)); if (!this.flora.group.parent) g.scene.add(this.flora.group);
+    G.env.set(D.env); G.env.update(0, false); const I = this.isl = new Island(D.spec); g.scene.add(I.build(G.A)); this.flora.populate(I, () => G.karst.build(I, this.flora)); G.litter.reset(I); if (!this.flora.group.parent) g.scene.add(this.flora.group);
     if (I.wreckAt) { const w = I.wreckAt, W = this.wreck = new Wreck(G.A, V(w.x, 0, w.z), w.yaw); g.scene.add(W.g); U.uWreckOn.value = 1; U.uWreckHalf.value.copy(W.half); U.uWreckInv.value.copy(new THREE.Matrix4().makeTranslation(-W.center.x, -W.center.y, -W.center.z).multiply(W.inv)); for (const d of W.doors) if (!d.open) this.addDoor(d); W.g.updateMatrixWorld(true); W.g.traverse(o => { if (o.isMesh) { o.matrixAutoUpdate = true; } }); } else U.uWreckOn.value = 0;
     G.fx.ground = (x, z) => I.height(x, z); if (I.pond) this.pond(I.pond); D.things.forEach((t, i) => this.addDef(t, i)); this.scatter(D); for (let i = 0; i < (D.shore || 0); i++) this.shore(); this.flotsam(Math.round(16 * Math.min(1.3, G.gfx.q.under + .35))); if (D.volcano) this.crater(); this.animals.populate(I, D.animals || {}); if (!this.animals.g.parent) g.scene.add(this.animals.g); this.cullT = 0;
   }
@@ -93,7 +93,7 @@ export class World {
       case 'door': if (!has('crowbar')) return { ok: false, label: 'Jammed. Needs a crowbar' }; return { ok: true, label: 'Force the door', hold: 1.4, tool: 'crowbar', anim: 'push', do: () => { this.wreck.openDoor(t.d); G.audio.door(); G.player.shake = .15; this.remove(t); G.doors.push(t.d.id); G.emit('door'); } };
       case 'animal': return this.animalInfo(t.a);
       case 'spring': return { ok: true, label: 'Drink and fill a bottle', hold: 1.1, anim: 'kneel', do: () => { G.stats.water = Math.min(100, G.stats.water + 38); if ((G.inv.dirty || 0) < 3) G.give('dirty', 1); G.audio.drink(); G.emit('drink'); } };
-      case 'tree': if (!has('axe')) return { ok: false, label: 'Needs an axe' }; return { ok: true, label: 'Chop tree', tool: 'axe', anim: 'swing', dur: .95, at: .42, repeat: 1, prog: (t.it.chop || 0) / 4, do: () => this.chop(t.it) };
+      case 'tree': if (!has('axe')) return { ok: false, label: 'Needs an axe' }; return { ok: true, label: 'Chop tree', tool: 'axe', anim: 'chop', dur: 1.45, at: .9, repeat: 1, prog: (t.it.chop || 0) / 4, do: () => this.chop(t.it) };
       case 'site': return t.built ? this.station(t) : this.plan(t);
       case 'act': return this.action(t);
     }
