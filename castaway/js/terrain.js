@@ -12,6 +12,13 @@ const ridge = (x, y, o, s) => { let a = 0, f = 1, g = .5, p = 1; for (let i = 0;
 
 export const SIZE = 520, N = 521; // 1 m grid
 
+let GR = null;
+function grains() { // true-size beach sand: every grain is about a millimetre, with its own tint, facet and height; it averages to nothing with distance
+  if (GR) return GR; const N = 512, h = new Float32Array(N * N), t = new Float32Array(N * N), d = new Uint8Array(N * N * 4); let s = 1234567; const rnd = () => { s = s + 0x6D2B79F5 | 0; let q = Math.imul(s ^ s >>> 15, 1 | s); q = q + Math.imul(q ^ q >>> 7, 61 | q) ^ q; return ((q ^ q >>> 14) >>> 0) / 4294967296; };
+  h.fill(-1); for (let i = 0; i < 92000; i++) { const x = rnd() * N, y = rnd() * N, big = rnd() < .012, R = big ? 2 + rnd() * 2.2 : .8 + rnd() * .75, z = rnd() * .8, k = rnd(), c = k < .055 ? .12 + rnd() * .2 : k > .90 ? .9 + rnd() * .1 : .45 + rnd() * .3; for (let b = Math.floor(y - R); b <= y + R; b++) for (let a = Math.floor(x - R); a <= x + R; a++) { const u = (a - x) / R, v = (b - y) / R, q = u * u + v * v; if (q > 1) continue; const j = (b & N - 1) * N + (a & N - 1), e = z + Math.sqrt(1 - q) * R * .55; if (e > h[j]) { h[j] = e; t[j] = c; } } }
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const j = y * N + x, gx = h[y * N + (x + 1 & N - 1)] - h[y * N + (x - 1 & N - 1)], gy = h[(y + 1 & N - 1) * N + x] - h[(y - 1 & N - 1) * N + x], o = j * 4; d[o] = clamp(127.5 - gx * 62, 0, 255); d[o + 1] = clamp(127.5 + gy * 62, 0, 255); d[o + 2] = clamp(t[j] * 255, 0, 255); d[o + 3] = clamp(70 + h[j] * 105, 0, 255); }
+  GR = new THREE.DataTexture(d, N, N); GR.wrapS = GR.wrapT = THREE.RepeatWrapping; GR.minFilter = THREE.LinearMipmapLinearFilter; GR.magFilter = THREE.LinearFilter; GR.generateMipmaps = true; GR.anisotropy = 8; GR.needsUpdate = true; return GR;
+}
 export class Island {
   constructor(spec) {
     this.spec = spec; const L = this.L = { R: 120, H: 26, beach: 20, lobes: .16, cliff: 0, volcano: 0, flat: 0, slope: .062, ...spec.land }; this.seed = spec.seed; const r = rng(spec.seed);
@@ -150,13 +157,13 @@ export class Island {
   lod(p) { for (const t of this.tiles) { const d = Math.hypot(t.x - p.x, t.z - p.z), k = d < 72 ? 0 : d < (t.hi ? 230 : 120) ? 1 : 2; t.ms.forEach((m, i) => m.visible = i === k); } }
   material(A) {
     const s = this.spec.look || {}, col = c => ({ value: new THREE.Vector3(...(c || [1, 1, 1])) });
-    const un = this.un = { tA: { value: A.terA }, tN: { value: A.terN }, tCtl: { value: this.cTex }, tNr: { value: this.nTex }, uSand: col((s.sand || [1, 1, 1]).map((v, i) => v * [1.08, 1.06, 1.02][i])), uGround: col(s.ground), uRock: col(s.rock), uGrassC: col(s.grass), uBed: col(s.bed), uLay: { value: new THREE.Vector4(s.groundL ?? 2, s.grassL ?? 3, s.rockL ?? 5, s.sandL ?? 0) }, uFx: U.uFx, uTime: U.uTime, uWet: U.uWet, uHS: { value: N }, uDry: { value: s.dry || 0 } };
+    const un = this.un = { tA: { value: A.terA }, tN: { value: A.terN }, tCtl: { value: this.cTex }, tNr: { value: this.nTex }, tG: { value: grains() }, uSand: col((s.sand || [1, 1, 1]).map((v, i) => v * [1.08, 1.06, 1.02][i] * (s.sandL === 8 ? .105 : 1))), uGround: col(s.ground), uRock: col(s.rock), uGrassC: col(s.grass), uBed: col(s.bed), uLay: { value: new THREE.Vector4(s.groundL ?? 2, s.grassL ?? 3, s.rockL ?? 5, s.sandL === 8 ? 0 : s.sandL ?? 0) }, uFx: U.uFx, uTime: U.uTime, uWet: U.uWet, uHS: { value: N }, uDry: { value: s.dry || 0 } };
     const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
     m.onBeforeCompile = S => {
       lit(S); Object.assign(S.uniforms, un);
       S.vertexShader = S.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp,vWn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWp=position;vWn=normal;');
       S.fragmentShader = S.fragmentShader.replace('#include <common>', `#include <common>
-        precision highp sampler2DArray;uniform sampler2DArray tA,tN;uniform sampler2D tCtl,tNr,uFx;uniform vec3 uSand,uGround,uRock,uGrassC,uBed;uniform vec4 uLay;uniform float uTime,uWet,uHS,uDry;varying vec3 vWp,vWn;vec3 gN;float gR;
+        precision highp sampler2DArray;uniform sampler2DArray tA,tN;uniform sampler2D tCtl,tNr,uFx,tG;uniform vec3 uSand,uGround,uRock,uGrassC,uBed;uniform vec4 uLay;uniform float uTime,uWet,uHS,uDry;varying vec3 vWp,vWn;vec3 gN;float gR;
         float gK,gF,gW;
         // one scanned material: two offset samples hide the tiling, scanned height lets materials interlock
         // Every sample keeps a fixed world scale; only the blend between the close and the far one depends on distance, so nothing slides
@@ -164,20 +171,27 @@ export class Island {
           vec4 a=texture(tA,vec3(u1,l));vec4 b=texture(tA,vec3(u2,l));float k=smoothstep(-.12,.12,gK+(b.a-a.a)*.35);vec4 m=mix(a,b,k);
           vec3 q=texture(tN,vec3(k<.5?u1:u2,l)).rgb*2.-1.;if(k>.5)q.xy=mat2(.8,-.6,.6,.8)*q.xy;
           if(gF>.01){vec4 e=texture(tA,vec3(u3,l));vec3 f=texture(tN,vec3(u3,l)).rgb*2.-1.;f.xy=mat2(.6,.8,-.8,.6)*f.xy;m=mix(m,vec4(m.rgb*.35+e.rgb*.65,e.a),gF);q=mix(q,f,gF*.7);}
-          w=w*w*exp((m.a-.5)*7.*(1.-w*w));c+=m.rgb*m.rgb*tint*w*(.62+.62*m.a);n+=vec3(q.xy,q.z*.5+.5)*w;gW+=w;}`)
+          w=w*w*exp((m.a-.5)*7.*(1.-w*w));c+=m.rgb*m.rgb*tint*w*(.62+.62*m.a);n+=vec3(q.xy,q.z*.5+.5)*w;gW+=w;}
+        // open sand: smooth wind-worked relief a hand to a stride across, and on top of it real millimetre grains that only show up close
+        void beach(inout vec3 c,inout vec3 n,vec2 p,float w,float cd,float n1,float n2,float n3){vec2 a=p*.3125,b=mat2(.985,.174,-.174,.985)*p*.247+vec2(.37,.61);float k=smoothstep(-.35,.35,gK);vec4 ca=texture(tA,vec3(a,0.)),cb=texture(tA,vec3(b,0.));vec3 na=texture(tN,vec3(a,0.)).rgb*2.-1.,nb=texture(tN,vec3(b,0.)).rgb*2.-1.;vec4 m=mix(ca,cb,k);vec3 q=mix(na,nb,k);
+          float f=smoothstep(55.,14.,cd);q.xy*=(.35+.65*f)*mix(.30,.85,smoothstep(.55,1.5,vWp.y+(n2-.5)*.7));vec3 col=mix(m.rgb*m.rgb,vec3(.62,.505,.36),.45)*vec3(1.02,1.,1.03)*uSand*(.90+.22*m.a);
+          float g1=smoothstep(11.,2.,cd);if(g1>.01){vec4 s1=texture2D(tG,p*3.7),s2=texture2D(tG,mat2(.76,.65,-.65,.76)*p*2.3+.41);float cl=mix(s1.b,s2.b,.35)-.575;q.xy+=((s1.rg-.5)*.95+(s2.rg-.5)*.45)*g1;col*=1.+cl*1.05*g1;col*=mix(1.,.80+.36*s1.a,.6*g1);
+            float sh=step(.90,s2.b)*smoothstep(.5,.62,n3);col=mix(col,uSand*vec3(.86,.80,.70),sh*.35*g1);}
+          // darker heavy grains gather in drifts, dry crests bleach
+          col*=mix(vec3(1.05,1.04,1.02),vec3(.90,.87,.83),smoothstep(.40,.68,n2*.6+n1*.4));col*=.95+.10*n3;w=w*w*exp((m.a-.5)*2.*(1.-w*w));c+=col*w;n+=vec3(q.xy*1.1,q.z*.5+.5)*w;gW+=w;}`)
         .replace('#include <map_fragment>', `
         vec4 nt=texture2D(tNr,(vWp.xz+260.5)/uHS);vec2 nq=nt.rg*2.-1.;vec3 wn=normalize(vec3(nq.x,sqrt(max(.02,1.-dot(nq,nq))),nq.y));{vec3 fg=normalize(cross(dFdx(vWp),dFdy(vWp)));float fy=abs(fg.y);wn=normalize(mix(wn,vec3(fg.x*sign(fg.y),fy,fg.z*sign(fg.y)),smoothstep(.72,.52,fy)));}vec4 ct=texture2D(tCtl,(vWp.xz+260.5)/uHS);vec2 p=vWp.xz;vec3 mac=texture2D(uFx,p*.013).rgb;float n1=mac.g,n2=texture2D(uFx,p*.061).g,n3=texture2D(uFx,p*.27).g;float y=vWp.y+(n2-.5)*1.9+(n3-.5)*.8;float cd=length(vWp-cameraPosition);gF=smoothstep(12.,60.,cd);gK=(texture2D(uFx,p*.043+.3).g-.5)*1.6;gW=1e-5;
         float strata=texture2D(uFx,vec2(vWp.y*.09+n2*.5,n1*2.)).g;float rock=smoothstep(.74,.60,wn.y+(n3-.5)*.2+(n2-.5)*.22+(strata-.5)*.16);float sand=1.-smoothstep(1.8,3.3,y);float bed=smoothstep(-1.1,-2.6,y+(n1-.5)*3.)*smoothstep(.42,.58,n1*.5+n2*.5);
         float land=1.-sand;float fo=smoothstep(.10,.5,ct.r+(n2-.5)*.7+(n3-.5)*.3);float mud=ct.b;float path=smoothstep(.72,1.2,ct.g+(n3-.5)*.7+(n2-.5)*.4)*land;
         float wR=rock*smoothstep(-6.,1.2,vWp.y);float rest=1.-wR;float wB=bed*rest;rest-=wB;float wM=mud*rest;rest-=wM;float wS=sand*rest;float wP=land*rest*path*.92;float wF=land*rest*fo*(1.-path*.85);float wG=max(0.,rest-wS-wP-wF);
         vec3 C=vec3(0.),NN=vec3(0.);vec2 uv=p*.31;
-        lay(C,NN,uv,uLay.w,wS,uSand);lay(C,NN,uv*.9,uLay.x,wF,uGround);lay(C,NN,uv*1.1,uLay.y,wG,uGrassC);lay(C,NN,uv*.8,9.,wP,uGround*vec3(1.32,1.12,.86));lay(C,NN,uv*.6,6.,wB,uBed);lay(C,NN,uv*.8,7.,wM,vec3(.8));
+        if(uLay.w>.5)lay(C,NN,uv,uLay.w,wS,uSand);else if(wS>.012)beach(C,NN,p,wS,cd,n1,n2,n3);lay(C,NN,uv*.9,uLay.x,wF,uGround);lay(C,NN,uv*1.1,uLay.y,wG,uGrassC);lay(C,NN,uv*.8,9.,wP,uGround*vec3(1.32,1.12,.86));lay(C,NN,uv*.6,6.,wB,uBed);lay(C,NN,uv*.8,7.,wM,vec3(.8));
         if(wR>.012){vec3 b=pow(abs(wn),vec3(5.));b/=b.x+b.y+b.z;float L=uLay.z;vec3 rc=uRock*mix(vec3(.66,.64,.6),vec3(1.18,1.12,1.02),strata);rc=mix(rc,vec3(.42,.6,.26)*uGrassC,smoothstep(.5,.72,n3*.35+n2*.4+wn.y*.42)*.75*(1.-uDry));if(b.x>.03)lay(C,NN,vWp.zy*vec2(1.,-1.)*.13,L,wR*sqrt(b.x),rc);if(b.y>.03)lay(C,NN,p*.13,L,wR*sqrt(b.y),rc);if(b.z>.03)lay(C,NN,vWp.xy*vec2(1.,-1.)*.13,L,wR*sqrt(b.z),rc);}
-        C/=gW;NN/=gW;{float ms=smoothstep(.36,.62,n2*.55+n3*.35+n1*.25)*wF;C=mix(C,uGrassC*vec3(.115,.15,.05)*(.55+1.2*dot(C,vec3(.33))*3.),ms*.72);C*=1.+.3*wF;}C*=mix(1.,.84,wS);C*=.62+.76*n1;C*=mix(vec3(1.06,1.,.92),vec3(.94,1.,1.02),n2);C=mix(C,C*vec3(1.25,1.12,.8),uDry*n2*(1.-rock));
-        if(cd<17.){float nk=smoothstep(17.,5.,cd);float L=wS>.5?uLay.w:wP>.45?9.:wF>.5?uLay.x:wR>.5?uLay.z:uLay.y;vec2 u4=mat2(.28,.96,-.96,.28)*uv*4.3;vec4 mi=texture(tA,vec3(u4,L));vec2 mn=texture(tN,vec3(u4,L)).rg*2.-1.;NN.xy+=mn*.75*nk*(1.-wR*.6);C*=mix(1.,.52+.98*mi.a,.6*nk);}
-        {float e=.11,h0=texture2D(uFx,p*.47).g,hx=texture2D(uFx,(p+vec2(e,0.))*.47).g,hz=texture2D(uFx,(p+vec2(0.,e))*.47).g;float a=(1.-gF)*(1.-wR);NN.xy-=vec2(hx-h0,hz-h0)*vec2(3.4)*a;C*=mix(1.,.72+.56*h0,a*.8);}
+        C/=gW;NN/=gW;{float ms=smoothstep(.36,.62,n2*.55+n3*.35+n1*.25)*wF;C=mix(C,uGrassC*vec3(.115,.15,.05)*(.55+1.2*dot(C,vec3(.33))*3.),ms*.72);C*=1.+.3*wF;}{float so=1.-wS*(1.-step(.5,uLay.w));C*=mix(1.,.80,wS);C*=mix(.90+.18*n1,.62+.76*n1,so);C*=mix(vec3(1.),mix(vec3(1.06,1.,.92),vec3(.94,1.,1.02),n2),so);}C=mix(C,C*vec3(1.25,1.12,.8),uDry*n2*(1.-rock));
+        float bs=wS*(1.-step(.5,uLay.w));if(cd<17.&&bs<.6){float nk=smoothstep(17.,5.,cd)*(1.-bs);float L=wS>.5?uLay.w:wP>.45?9.:wF>.5?uLay.x:wR>.5?uLay.z:uLay.y;vec2 u4=mat2(.28,.96,-.96,.28)*uv*4.3;vec4 mi=texture(tA,vec3(u4,L));vec2 mn=texture(tN,vec3(u4,L)).rg*2.-1.;NN.xy+=mn*.75*nk*(1.-wR*.6);C*=mix(1.,.52+.98*mi.a,.6*nk);}
+        {float e=.11,h0=texture2D(uFx,p*.47).g,hx=texture2D(uFx,(p+vec2(e,0.))*.47).g,hz=texture2D(uFx,(p+vec2(0.,e))*.47).g;float a=(1.-gF)*(1.-wR)*(1.-bs);NN.xy-=vec2(hx-h0,hz-h0)*vec2(3.4)*a;C*=mix(1.,.72+.56*h0,a*.8);}
         // wind-blown sand ripples and wave-wet shoreline
-        float rx=(p.x*.8+p.y*.6)*2.4+n1*30.+n2*9.;float rip=(sin(rx)+.35*sin(rx*2.13+1.))*wS*smoothstep(.7,.1,abs(vWp.y-1.4)*.5)*smoothstep(.35,.6,n2)*(1.-gF);NN.x+=rip*.17;NN.y+=rip*.11;C*=1.+rip*.05;
+        if(cd<8.&&bs<.99){float g=smoothstep(8.,2.,cd)*(1.-bs)*(1.-wR*.5);vec4 s1=texture2D(tG,p*2.9);NN.xy+=(s1.rg-.5)*.55*g;C*=1.+(s1.b-.575)*.55*g;} // soil and leaf litter carry grit too
         float swash=.42+.13*sin(uTime*.55+vWp.x*.03)+(n2-.5)*.45;float wet=max(smoothstep(swash+.85,swash-.35,vWp.y),uWet*.75);wet=max(wet,mud*.7);C*=mix(1.,.46,wet);
         gR=clamp(mix(NN.z,.16+n3*.16,wet*.88),.06,1.);NN.xy*=mix(1.15,.4,wet);
         C*=mix(1.,.8,ct.r*.8)*mix(.6,1.,nt.b);// canopy and valley occlusion
