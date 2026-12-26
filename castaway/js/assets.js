@@ -2,13 +2,13 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { U } from './gfx.js';
 
-const GLB = `jack cragA cragB cragC cragD cragE palm island_tree_02 tree_small_02 pachira_aquatica_01 fern_02 anthurium_botany_01 calathea_orbifolia_01 weed_plant_02 nettle_plant
+const GLB = `jack karst cragA cragB cragC cragD cragE palm island_tree_02 tree_small_02 pachira_aquatica_01 fern_02 anthurium_botany_01 calathea_orbifolia_01 weed_plant_02 nettle_plant
 boulder_01 namaqualand_boulder_04 namaqualand_boulder_02 rock_moss_set_01 rock_moss_set_02 coast_rocks_05 coast_land_rocks_02 namaqualand_cliff_02 dead_tree_trunk dead_tree_trunk_02 dry_branches_medium_01 street_rat animals fish heli
 jungle banana shrub_04 periwinkle_plant rock_face_02 wreck liner
 crowbar_01 wooden_axe_02 machete life_jacket lifebuoy binoculars wooden_crate_01 wooden_crate_02 plastic_crate_02 Lantern_01 metal_jerrycan_green medical_box wooden_bucket_01 pot_enamel_01 bananas barrel_03 Barrel_01 metal_toolbox old_military_crate portable_generator vintage_flashlight lambis_shell treasure_chest ocean_buoy vintage_radio_transceiver vintage_suitcase plastic_bottle_gallon can_rusted old_bed_frame painted_wooden_cabinet dining_chair_02 round_wooden_table_01 korean_fire_extinguisher_01 rusted_spade_01 worn_metal_rack Sofa_01 painted_wooden_nightstand food_lime_01 wicker_basket_01`.split(/\s+/);
 const TEX = 'sky_day sky_clear sky_gold sky_eve sky_storm water_a water_b foam rust rust_n paint plate plate_n deck deck_n thatch thatch_n bamboo bamboo_n cloth cloth_n log log_n plank plank_n facade facade_e'.split(' ');
 
-const FOL = ['imp_tree_small_02', 'imp_island_tree_01', 'imp_island_tree_02', 'imp_kapok', 'imp_banyan', 'grass'];
+const FOL = ['imp_tree_small_02', 'imp_island_tree_01', 'imp_island_tree_02', 'imp_kapok', 'imp_banyan', 'grass', 'karst0', 'karst1', 'karst2', 'karst3', 'karst4'];
 
 export class Assets {
   constructor(q, r) { this.q = q; this.g = {}; this.t = {}; this.aniso = Math.min(8, r.capabilities.getMaxAnisotropy()); }
@@ -19,7 +19,7 @@ export class Assets {
     const jobs = [];
     for (const n of GLB) jobs.push(async () => { const g = await gl.loadAsync(`assets/glb/${n}.glb`); this.prep(n, g); this.g[n] = g; tick(); });
     for (const n of TEX) jobs.push(async () => { const t = await tl.loadAsync(`assets/tex/${n}.jpg`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = this.aniso; if (n.startsWith('sky')) { t.wrapT = THREE.ClampToEdgeWrapping; } else if (!/_n$|water|foam|_e$/.test(n)) t.colorSpace = THREE.SRGBColorSpace; this.t[n] = t; tick(); });
-    for (const n of FOL) jobs.push(async () => { const f = async (s, c) => { const t = await tl.loadAsync(s); t.anisotropy = 4; if (c) t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; return t; }; this.t[n] = await f(`assets/tex/${n}.webp`, 1); if (n[0] === 'i') this.t[n + '_n'] = await f(`assets/tex/${n}_n.jpg`); tick(); });
+    for (const n of FOL) jobs.push(async () => { const f = async (s, c) => { const t = await tl.loadAsync(s); t.anisotropy = 4; if (c) t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; return t; }; this.t[n] = await f(`assets/tex/${n}.webp`, 1); if (n[0] === 'i') this.t[n + '_n'] = await f(`assets/tex/${n}_n.jpg`); else if (n[0] === 'k') this.t[n + '_n'] = await f(`assets/tex/${n}_n.webp`); tick(); });
     for (const n of ['fx', 'noise']) jobs.push(async () => { const t = await tl.loadAsync(`assets/tex/${n}.png`); t.wrapS = t.wrapT = THREE.RepeatWrapping; this.t[n] = t; tick(); });
     const S = this.q.tex, layers = 10, A = new Uint8Array(S * S * 4 * layers), B = new Uint8Array(S * S * 4 * layers), cv = document.createElement('canvas'); cv.width = cv.height = S; const cx = cv.getContext('2d', { willReadFrequently: true });
     for (let i = 0; i < layers; i++) for (const [k, D] of [['t', A], ['n', B]]) jobs.push(async () => { const im = await img(`assets/tex/${k}${i}.jpg`), hm = k === 't' && await img(`assets/tex/h${i}.jpg`); cx.drawImage(im, 0, 0, S, S); const px = cx.getImageData(0, 0, S, S).data; if (hm) { cx.drawImage(hm, 0, 0, S, S); const h = cx.getImageData(0, 0, S, S).data; for (let q = 0; q < px.length; q += 4) px[q + 3] = h[q]; } D.set(px, i * S * S * 4); tick(); });

@@ -38,12 +38,14 @@ function hullMat(A, map, keel) {
       if(!gl_FrontFacing&&vOp.y>.6&&vOp.y<4.){discard;} // cabins look out through the glass line
       ${PLATE}
       vec3 base=${keel ? 'mix(vec3(.17,.075,.05),vec3(.52,.53,.5),smoothstep(.7,1.1,vOp.y+(dl-.4)*.6))' : '(diffuseColor.rgb*1.12+.035)*mix(vec3(1.),vec3(1.05,1.,.93),.6)'};
+      {float hy=vOp.y+(dl-.4)*.25,sd=1.-smoothstep(.45,.75,an.y);float lum=dot(base,vec3(.33));vec3 navy=vec3(.030,.062,.115)*(.55+1.1*lum),anti=vec3(.23,.052,.030)*(.6+.8*lum),cream=vec3(.80,.77,.69)*(.32+.78*lum);
+      vec3 pc=hy<1.0?anti:hy<5.9?navy:hy<6.35?vec3(.62,.20,.05):cream;base=mix(base*.8,pc,.88*sd);}
       float side=1.-smoothstep(.45,.7,an.y);float white=smoothstep(.16,.42,dot(base,vec3(.33)));
       float chip=smoothstep(.55,.8,dm*.9+dl*.5+(.35-.03*vOp.y)*.5);vec3 rust=mix(vec3(.20,.085,.035),vec3(.42,.2,.09),dl*1.4);
-      base=mix(base,base*(.6+.85*dl),.75);base=mix(base,rust,chip*.55*side*(.35+.65*(1.-white)));
+      base=mix(base,base*(.6+.85*dl),.75);base=mix(base,rust,smoothstep(.15,.8,chip)*.8*side);
       vec2 cell=vec2(pu.x/5.6+floor(pu.y/2.3)*.37,pu.y/2.3),fc=abs(fract(cell)-.5);float px=fwidth(cell.x)*1.2+.0035,py=fwidth(cell.y)*1.2+.0085;float seam=max(smoothstep(.5-px,.5,fc.x),smoothstep(.5-py,.5,fc.y))*side*nearK;
       vec2 rv=abs(fract(vec2(pu.x,pu.y)*3.6)-.5);float rivet=smoothstep(.17,.09,length(rv))*smoothstep(.455,.47,fc.y)*side*nearK*(1.-smoothstep(12.,30.,length(vViewPosition)));
-      float streak=texture2D(tRu,vec2(pu.x*.5,pu.y*.025)).r;base=mix(base,rust*.9,side*smoothstep(.42,.75,streak)*.4*(1.-smoothstep(.0,.42,1.-fc.y*2.)));base*=1.-.5*seam;base*=1.+.35*rivet;
+      float streak=texture2D(tRu,vec2(pu.x*.5,pu.y*.025)).r;base=mix(base,rust*.9,side*smoothstep(.36,.62,streak)*.75*(1.-smoothstep(.0,.42,1.-fc.y*2.)));base*=1.-.5*seam;base*=1.+.35*rivet;
       gWet=smoothstep(1.4,.1,vOp.y+(dm-.4)*2.);float weed=smoothstep(.9,-1.2,vOp.y+(dl-.4)*1.6);base=mix(base,mix(vec3(.05,.085,.03),vec3(.12,.13,.07),dl),weed*.75);base*=mix(1.,.5,gWet);
       if(!gl_FrontFacing)base=rust*.35;
       diffuseColor.rgb=base;vec3 nt=texture2D(tRn,pu*.31).rgb*2.-1.;gBump=(an.y>.6?vec3(nt.x,0.,nt.y):an.z>an.x?vec3(nt.x,nt.y,0.):vec3(0.,nt.y,nt.x))*nearK*.55-(an.z>an.x?vec3(0.,1.,0.):vec3(0.,1.,0.))*seam*.35;`)
