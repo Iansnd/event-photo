@@ -155,7 +155,7 @@ export class Gfx {
           float fa=1./(1.+D*.011),fb=1./(1.+D*.03);float calm=mix(.55,1.,smoothstep(.1,3.,vDep))*mix(1.,.35,inWreck(vec3(p.x,0.,p.y)));
           vec2 a1=texture2D(uWA,p*.043+vec2(t*.021,t*.013)).rg-.5,a2=texture2D(uWA,p.yx*.021-vec2(t*.011,t*.016)).rg-.5,b1=texture2D(uWB,p*.23+vec2(-t*.05,t*.04)).rg-.5,b2=texture2D(uWB,p.yx*.37+vec2(t*.07,t*.03)).rg-.5;
           vec2 sl=vSl/(1.+D*.008)+((a1+a2.yx)*.78*fa+(b1+b2.yx)*.42*fb)*calm*(.55+.45*min(uWave,2.));vec2 dsl=(texture2D(uWB,p*.93+vec2(t*.11,-t*.09)).rg-.5+(texture2D(uWB,p.yx*1.7-vec2(t*.13,t*.1)).rg-.5)*.8)*.34*calm/(1.+D*.07);float gst=texture2D(uFx,p*.006-t*vec2(.012,.006)).g;sl=sl*mix(.65,1.35,gst)+dsl*mix(.5,1.5,gst);
-          vec3 N=normalize(vec3(-sl.x,1.,-sl.y));vec2 suv=gl_FragCoord.xy/uRes;float wz=lin(gl_FragCoord.z);
+          vec2 slr=(vSl*.55+(a1+a2.yx)*.16*fa*calm)/(1.+D*.012);vec3 N=normalize(vec3(-sl.x,1.,-sl.y));vec2 suv=gl_FragCoord.xy/uRes;float wz=lin(gl_FragCoord.z);
           vec3 L=uSunDir;vec3 lit=uSunCol*.16+uAmb*.55;
           if(uUnder>.5){ // seen from below: Snell window
             vec3 n=-N;float c=max(0.,dot(V,n));float k=1.-1.77*(1.-c*c);vec2 off=N.xz*.09;float dp=max(0.,-uCam.y);vec3 T=exp(-D*(uWaterAbs*.75+.022));vec3 sc=ufog(-V);
@@ -169,7 +169,7 @@ export class Gfx {
           float NV=max(dot(N,V),.001);float F=.02+.98*pow(1.-NV,5.);F*=1.-.35*smoothstep(200.,2000.,D);
           vec3 R=reflect(-V,N);R.y=abs(R.y);R=normalize(R+vec3(0.,.02,0.));vec3 rf=skyCol(R,1.5+min(3.5,D*.012));
           #if SSR_N>0
-          if(F>.03&&D<420.){vec3 q=vW;float st=.25+D*.035;for(int i=0;i<SSR_N;i++){q+=R*st;st*=1.32;vec4 h=uVP*vec4(q,1.);if(h.w<=0.)break;vec3 s=h.xyz/h.w*.5+.5;if(s.x<0.||s.x>1.||s.y<0.||s.y>1.)break;float zs=texture2D(tDepth,s.xy).r;if(zs<.99999){float dz=lin(s.z)-lin(zs);if(dz>0.&&dz<st*2.2+1.){vec2 ed=smoothstep(vec2(0.),vec2(.12),s.xy)*smoothstep(vec2(1.),vec2(.88),s.xy);rf=mix(rf,min(texture2D(tCol,s.xy).rgb,vec3(3.)),ed.x*ed.y*(1.-.75*smoothstep(25.,140.,D)));break;}}}}
+          if(F>.03&&D<420.){vec3 Rm=R;R=reflect(-V,normalize(vec3(-slr.x,1.,-slr.y)));R.y=max(abs(R.y),.02);vec3 q=vW;float st=.25+D*.035;for(int i=0;i<SSR_N;i++){q+=R*st;st*=1.32;vec4 h=uVP*vec4(q,1.);if(h.w<=0.)break;vec3 s=h.xyz/h.w*.5+.5;if(s.x<0.||s.x>1.||s.y<0.||s.y>1.)break;float zs=texture2D(tDepth,s.xy).r;if(zs<.99999){float dz=lin(s.z)-lin(zs);if(dz>0.&&dz<st*2.2+1.){vec3 qa=q-R*(st/1.32),qb=q;for(int j=0;j<4;j++){vec3 qm=(qa+qb)*.5;vec4 hm=uVP*vec4(qm,1.);vec3 sm=hm.xyz/hm.w*.5+.5;if(lin(sm.z)>lin(texture2D(tDepth,sm.xy).r))qb=qm;else qa=qm;}h=uVP*vec4(qb,1.);s=h.xyz/h.w*.5+.5;vec2 ed=smoothstep(vec2(0.),vec2(.12),s.xy)*smoothstep(vec2(1.),vec2(.88),s.xy);rf=mix(rf,min(texture2D(tCol,s.xy).rgb,vec3(3.)),ed.x*ed.y*(1.-.75*smoothstep(25.,140.,D))*smoothstep(1.2,.3,abs(lin(s.z)-lin(texture2D(tDepth,s.xy).r))));break;}}}R=Rm;}
           #endif
           float edge=clamp(th*5.,0.,1.);col=mix(col,rf,F*edge);
           vec3 H=normalize(L+V);float nh=max(dot(N,H),0.);vec3 nx=dFdx(N),ny=dFdy(N);float ro=.012+.0004*min(D,300.)+min(.22,.5*(dot(nx,nx)+dot(ny,ny)));float dg=ro/(3.14159*pow(nh*nh*(ro-1.)+1.,2.));col+=uSunCol*min(dg*.040,5.)*(.02+.98*pow(1.-max(dot(V,H),0.),5.))*edge*step(0.,L.y);
