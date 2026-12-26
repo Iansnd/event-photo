@@ -23,5 +23,6 @@ Picture quality (Battery saver, Phone, iPad, Desktop) is picked from the device,
 - Plants, rocks, props, skies and ground textures: Poly Haven, CC0
 - Jack (new version), all CC BY 4.0 and modified (cut up, refitted, recoloured): head from "Survivor 3d realtime portrait" by kisjuhasz.gabor, https://sketchfab.com/3d-models/3b23c34b511f44019d46f5e378de9e39; clothing from "CyberPunk Character" by AlekseiPresnaykov, https://sketchfab.com/3d-models/bd161bb708a941f0b436c2e95eafc755; "Backpack" by lizedwards, https://sketchfab.com/3d-models/94f5ad3433c54aa788cd0d65463027aa
 - Jack: character and walking, running and idle motion capture from Microsoft Rocketbox, MIT (`vendor/rocketbox-license.txt`), retextured. Action clips: Quaternius, CC0
+- Jack's swimming, diving and wood chopping: the data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. Converted by codepawl/cmu-mocap-glb, retargeted here
 - Fish: BarramundiFish, Microsoft via Khronos glTF samples, CC0
 - three.js: MIT

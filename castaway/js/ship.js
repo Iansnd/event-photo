@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng, noise, clamp } from './terrain.js';
-import { lit } from './gfx.js';
+import { lit, U } from './gfx.js';
 import { roomMats, dress } from './shipdetail.js';
 
 export class Geo { // batches boxes / quads per material with metre-scaled UVs
@@ -83,9 +83,9 @@ export function buildLiner(A) { // the Meridian Star, afloat: 215 m, lit from en
 
 export const ROOMS = [[20, 28], [10, 19.5], [0, 9.5], [-10, -.5], [-20, -10.5]];
 export class Wreck {
-  constructor(A, pos, yaw) {
-    this.A = A; this.g = new THREE.Group(); this.g.position.copy(pos); this.g.rotation.set(.055, yaw, .028, 'YXZ'); this.g.updateMatrixWorld(true); this.inv = this.g.matrixWorld.clone().invert(); this.half = new THREE.Vector3(33, 9.4, 9.6); this.center = new THREE.Vector3(-1.5, -2.9, 0);
-    this.fg = new THREE.Group(); this.g.add(this.fg); this.C = []; this.ramps = [{ x0: 28.6, x1: 40, z0: -4.6, z1: 4.6, y0: .7, y1: -2.9 }]; this.doors = []; this.lamps = []; this.spots = {}; const M = this.M = shipMats(A, true); roomMats(A, M); this.build(M); dress(this, M);
+  constructor(A, pos, yaw, shN = 0) {
+    this.A = A; this.g = new THREE.Group(); this.g.position.copy(pos); this.g.rotation.set(.055, yaw, .046, 'YXZ'); this.g.updateMatrixWorld(true); this.inv = this.g.matrixWorld.clone().invert(); this.half = new THREE.Vector3(33, 9.4, 9.6); this.center = new THREE.Vector3(-1.5, -2.9, 0);
+    this.fg = new THREE.Group(); this.g.add(this.fg); this.C = []; this.ramps = [{ x0: 28.6, x1: 40, z0: -4.6, z1: 4.6, y0: .7, y1: -2.9 }]; this.doors = []; this.lamps = []; this.spots = {}; this.lampMats = []; { const v = () => ({ value: new THREE.Vector3() }); this.light = { n: shN, uShip: { value: this.inv }, uLampT: U.uTime, tH: { value: null }, uCamL: v(), uBA: v(), uBB: v(), uPr: v() }; } const M = this.M = shipMats(A, true); roomMats(A, M); this.build(M); dress(this, M);
   }
   col(x0, y0, z0, x1, y1, z1, o) { const c = { x0, y0, z0, x1, y1, z1, ...o }; this.C.push(c); return c; }
   build(M) {

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { U, lit, waveY } from './gfx.js';
 import { Island, rng, ss, clamp } from './terrain.js';
+import { ShipLight } from './shiplight.js';
 import { Wreck } from './ship.js';
 import { Animals } from './animals.js';
 import { ISLANDS, ITEMS } from './data.js';
@@ -16,10 +17,10 @@ export class World {
   constructor(G) { this.G = G; this.flora = G.flora; this.solids = []; this.things = []; this.phys = new Phys(G); this.root = new THREE.Group(); G.gfx.scene.add(this.root); this.animals = new Animals(G); this.tmpl = {}; this.falling = []; this.gullWrath = 0; this.mk = {}; }
   // ---- setup ----
   build(idx) {
-    const G = this.G, g = G.gfx, D = this.D = ISLANDS[idx]; if (this.isl) { g.scene.remove(this.isl.group); this.isl.group.traverse(o => o.geometry?.dispose()); this.isl.hTex.dispose(); this.isl.cTex.dispose(); } if (this.wreck) { g.scene.remove(this.wreck.g); this.wreck.g.traverse(o => { if (o.isMesh && o.parent === this.wreck.g) o.geometry.dispose(); }); this.wreck = null; }
+    const G = this.G, g = G.gfx, D = this.D = ISLANDS[idx]; if (this.isl) { g.scene.remove(this.isl.group); this.isl.group.traverse(o => o.geometry?.dispose()); this.isl.hTex.dispose(); this.isl.cTex.dispose(); } if (this.wreck) { g.scene.remove(this.wreck.g); this.wreck.sl?.dispose(); this.wreck.flood?.dispose(); this.wreck.g.traverse(o => { if (o.isMesh && o.parent === this.wreck.g) o.geometry.dispose(); }); this.wreck = null; }
     this.root.clear(); this.solids.length = 0; this.things.length = 0; this.falling.length = 0; this.phys.clear(); G.fx.clear(); if (this.pondM) g.trans.remove(this.pondM); this.pondM = null; if (this.fallM) { g.trans.remove(this.fallM); this.fallM.geometry.dispose(); } this.fallM = this.fallAt = null; this.heli = null; this.erupt = 0; this.bomb = 0; this.lava = null; this.resp = []; this.gullWrath = 0; this.r = rng(D.spec.seed * 31 + 5); this.gases = [];
     G.env.set(D.env); G.env.update(0, false); const I = this.isl = new Island(D.spec); g.scene.add(I.build(G.A)); this.flora.populate(I, () => G.karst.build(I, this.flora)); G.litter.reset(I); if (!this.flora.group.parent) g.scene.add(this.flora.group);
-    if (I.wreckAt) { const w = I.wreckAt, W = this.wreck = new Wreck(G.A, V(w.x, 0, w.z), w.yaw); g.scene.add(W.g); U.uWreckOn.value = 1; U.uWreckHalf.value.copy(W.half); U.uWreckInv.value.copy(new THREE.Matrix4().makeTranslation(-W.center.x, -W.center.y, -W.center.z).multiply(W.inv)); for (const d of W.doors) if (!d.open) this.addDoor(d); W.g.updateMatrixWorld(true); W.g.traverse(o => { if (o.isMesh) { o.matrixAutoUpdate = true; } }); } else U.uWreckOn.value = 0;
+    if (I.wreckAt) { const w = I.wreckAt, W = this.wreck = new Wreck(G.A, V(w.x, 0, w.z), w.yaw, g.q.lampSh ?? 6); g.scene.add(W.g); U.uWreckOn.value = 1; U.uWreckHalf.value.copy(W.half); U.uWreckInv.value.copy(new THREE.Matrix4().makeTranslation(-W.center.x, -W.center.y, -W.center.z).multiply(W.inv)); for (const d of W.doors) if (!d.open) this.addDoor(d); W.g.updateMatrixWorld(true); W.g.traverse(o => { if (o.isMesh) { o.matrixAutoUpdate = true; } }); } else U.uWreckOn.value = 0; if (this.wreck) this.wreck.sl = new ShipLight(this.wreck, g);
     G.fx.ground = (x, z) => I.height(x, z); if (I.pond) this.pond(I.pond); D.things.forEach((t, i) => this.addDef(t, i)); this.scatter(D); for (let i = 0; i < (D.shore || 0); i++) this.shore(); this.flotsam(Math.round(16 * Math.min(1.3, G.gfx.q.under + .35))); if (D.volcano) this.crater(); this.animals.populate(I, D.animals || {}); if (!this.animals.g.parent) g.scene.add(this.animals.g); this.cullT = 0;
   }
   at(a) { if (a[0] === 'w') return this.wreck.world(this.wreck.spots[a[1]]); const p = this.isl.pois[a[0]], x = p.x + (a[1] || 0), z = p.z + (a[2] || 0); return V(x, this.isl.height(x, z) + (a[3] || 0), z); }
@@ -139,7 +140,7 @@ export class World {
   }
   // ---- frame ----
   update(dt, cam) {
-    const G = this.G, P = G.player, now = U.uTime.value, S = G.env.storm; this.wreck?.update(dt); this.phys.update(dt); this.animals.update(dt); this.gullWrath = Math.max(0, this.gullWrath - dt);
+    const G = this.G, P = G.player, now = U.uTime.value, S = G.env.storm; this.wreck?.update(dt); this.wreck?.sl.update(dt, cam.position); this.wreck?.flood.update(dt, cam.position, P, G); this.phys.update(dt); this.animals.update(dt); this.gullWrath = Math.max(0, this.gullWrath - dt);
     for (let i = this.resp.length - 1; i >= 0; i--) if ((this.resp[i][0] -= dt) < 0) { this.res(this.resp[i][1]); this.resp.splice(i, 1); }
     this.washT = (this.washT ?? 170) - dt; if (this.washT < 0) { this.washT = 170; if (this.things.filter(t => t.on && t.wash).length < 7) this.shore(); }
     if ((this.cullT -= dt) < 0) { this.cullT = .4; const f = 62 * (G.gfx.q.far + .3); for (const t of this.things) if (t.o && t.on) { const d = t.p.distanceTo(cam.position); t.o.visible = d < (t.small ? f * .75 : t.k === 'site' ? (t.built ? 400 : 45) : f * 1.6) && !(t.k === 'site' && !t.built && ((t.after && !G.flags[t.after]) || t.on === false)); } if (this.wreck) { const l = this.wreck.local(cam.position); this.wreck.fg.visible = l.length() < 42; } this.mk = {}; }

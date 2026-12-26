@@ -19,7 +19,7 @@ export class Env {
     g.sun.color.setRGB(L.x, L.y, L.z); g.sun.intensity = 1; U.uAmb.value.set(.62, .72, .82).multiplyScalar(lerp(lerp(1, .6, gold), .5, S) * lerp(1, .035, ny) + U.uFlash.value * .5);
     U.uMist.value.set((this.base.mist ?? .5) * (.55 + 1.2 * (1 - ss(6.4, 11.5, t)) + 1.1 * ss(16.5, 19, t) + S), this.base.mistY ?? 2); U.uCloudK.value = (1 - ny) * (1 - S) * .92; U.uFogDen.value = this.base.fog * (1 + S * 3.2) * (1 + ny * .4) * this.fog; U.uWind.value = lerp(.75, 3.4, S); U.uWave.value = this.base.wave * lerp(1, 2.6, S); U.uCaust.value = (1 - S * .8) * dusk;
     const key = [Math.round(t * 5), Math.round(S * 14), Math.round(ny * 14), this.day].join(); if (key !== this.key) { this.key = key; g.updateEnv(); }
-    const target = lerp(lerp(1.02, 1.06, gold), 1.6, S) * lerp(1, 5.2, ny); const ex = target * (1 + this.inside * (ny > .5 ? .5 : 1.5)); g.exposure += (ex - g.exposure) * Math.min(1, dt * 1.6); g.scene.environmentIntensity = lerp(1, .5, this.inside) + U.uFlash.value * .6;
+    const target = lerp(lerp(1.02, 1.06, gold), 1.6, S) * lerp(1, 5.2, ny); const ex = target * (1 + this.inside * (g.under ? .7 : ny > .5 ? -.45 : .1)); U.uInside.value = this.inside; g.exposure += (ex - g.exposure) * Math.min(1, dt * 1.6); g.scene.environmentIntensity = lerp(1, .38, this.inside) + U.uFlash.value * .6;
     g.sat = 1.08; g.cold = Math.max(S * .4, ny * .45);
   }
 }
