@@ -1,0 +1,3 @@
+{ "appId": "com.tenislands.castaway", "appName": "Castaway", "webDir": "www", "backgroundColor": "#081a21",
+  "ios": { "contentInset": "never", "scrollEnabled": false, "allowsLinkPreview": false, "preferredContentMode": "mobile" },
+  "android": { "allowMixedContent": false, "captureInput": false } }

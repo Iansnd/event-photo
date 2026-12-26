@@ -1,0 +1,52 @@
+name: Castaway app
+on:
+  push:
+    branches: [claude/eager-cray-9bs4kd]
+    paths: ['castaway-app/**', 'castaway/**', '.github/workflows/castaway-app.yml']
+permissions:
+  contents: read
+concurrency: { group: castaway-app, cancel-in-progress: true }
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 40
+    env:
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+    defaults: { run: { working-directory: castaway-app } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm run sync
+      - name: Build for the iPhone and iPad simulator
+        run: xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet
+      - name: Start it on an iPhone and an iPad and take pictures
+        run: |
+          mkdir -p shots
+          for kind in iPhone iPad; do
+            id=$(xcrun simctl list devices available -j | node -e 'const d=JSON.parse(require("fs").readFileSync(0)).devices;console.log(Object.values(d).flat().filter(x=>x.name.startsWith(process.argv[1])).pop().udid)' "$kind")
+            xcrun simctl boot "$id" || true
+            xcrun simctl bootstatus "$id" -b
+            xcrun simctl install "$id" build/Build/Products/Debug-iphonesimulator/App.app
+            xcrun simctl launch "$id" com.tenislands.castaway
+            sleep 75
+            xcrun simctl io "$id" screenshot "shots/$kind.png"
+            xcrun simctl spawn "$id" launchctl list | grep com.tenislands.castaway
+            xcrun simctl shutdown "$id"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: pictures, path: castaway-app/shots, if-no-files-found: ignore }
+      - name: Send to TestFlight
+        if: env.ASC_KEY_P8 != ''
+        run: |
+          key="$RUNNER_TEMP/key.p8"; printf '%s' "$ASC_KEY_P8" > "$key"
+          auth=(-allowProvisioningUpdates -authenticationKeyPath "$key" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+          xcodebuild archive -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -archivePath build/Castaway.xcarchive DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_IDENTITY="Apple Development" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" "${auth[@]}" -quiet
+          printf '<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict><key>method</key><string>app-store-connect</string><key>destination</key><string>upload</string><key>teamID</key><string>%s</string></dict></plist>' "$APPLE_TEAM_ID" > build/export.plist
+          xcodebuild -exportArchive -archivePath build/Castaway.xcarchive -exportOptionsPlist build/export.plist -exportPath build/out "${auth[@]}"
+          rm -f "$key"

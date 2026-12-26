@@ -40,6 +40,9 @@ export class Player {
   carry(A) { // salvage he wears: scarf, bedroll, belt, and the rope and axe once he has found them
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92, metalness: 0, side: THREE.DoubleSide }); this.skin(m); m.onBeforeCompile = lit; const cloth = k => { const c = m.clone(); c.roughness = 1; c.onBeforeCompile = woven(c, k); c.customProgramCacheKey = () => 'woven' + k; return c; }; this.gearM = {}; for (const [k, b] of [['scarf', 'spine_03'], ['roll', 'spine_03'], ['rope', 'spine_03'], ['axe', 'spine_03']]) { const s = A.mesh('gear', 'gear_' + k), o = new THREE.Mesh(s.geometry, k === 'axe' ? A.mesh('wooden_axe_02').material : k === 'scarf' || k === 'roll' ? cloth(k) : m); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; o.rotation.x = Math.PI / 2; { const sh = { scarf: [0, .094, -.046], roll: [0, .02, -.03], rope: [0, .02, -.03], axe: [0, .02, -.03] }[k]; this.root.updateMatrixWorld(true); o.position.set(...sh).applyQuaternion(this.bones[b].getWorldQuaternion(new THREE.Quaternion()).invert()); } this.bones[b].add(o); this.gearM[k] = o; }
   }
+  bare(on) { // aboard ship and on the tide he has only the clothes he stood in
+    this.model.traverse(o => { if (o.isMesh && /pack/i.test(o.name + [].concat(o.material).map(m => m.name).join())) o.visible = !on; }); for (const k of ['roll', 'rope', 'axe']) this.gearM[k].visible = !on && k === 'roll';
+  }
   skin(m) { // cloth, skin and hair darken and shine while wet, drying from the top down
     const u = this.wetU || (this.wetU = { value: new THREE.Vector2(0, -9) }), cl = /torso/i.test(m.name) ? 560 : /legs/i.test(m.name) ? 620 : /pack/i.test(m.name) ? 260 : 0, k = /hair/i.test(m.name) ? .5 : /head/i.test(m.name) ? .88 : .5;
     m.customProgramCacheKey = () => 'jack' + (cl ? 1 : 0) + (m.userData.soft ? 's' : '');
@@ -106,7 +109,7 @@ export class Player {
   }
   update(dt, inp) {
     { const g = this.gearM, h = this.G; g.axe.visible = h.has('axe') && this.tool !== 'axe'; g.rope.visible = h.has('rope') || h.has('axe'); }
-    const G = this.G, W = G.world, isl = W.isl, p = this.pos; const lk = inp.look, fo = this.fo || (this.fo = { look: 0, w: 0, on: false, ref: 0, an: 0 }); fo.look = Math.abs(lk.x) + Math.abs(lk.y) > .0008 ? 1.1 : Math.max(0, fo.look - dt); fo.ref -= lk.x; this.cy -= lk.x; this.cp = clamp(this.cp - lk.y, -1.35, 1.1); lk.x = lk.y = 0;
+    const G = this.G, W = G.world, isl = W.isl, p = this.pos; const lk = inp.look; G.inp.look0 = Math.abs(lk.x); const fo = this.fo || (this.fo = { look: 0, w: 0, on: false, ref: 0, an: 0 }); fo.look = Math.abs(lk.x) + Math.abs(lk.y) > .0008 ? 1.1 : Math.max(0, fo.look - dt); fo.ref -= lk.x; this.cy -= lk.x; this.cp = clamp(this.cp - lk.y, -1.35, 1.1); lk.x = lk.y = 0;
     const sh = W.wreck; let l = null; if (sh) { l = sh.local(p, this._l || (this._l = V())); this.inShip = sh.within(l, .1); }
     const wy = this.waterAt(p); const gh = isl.height(p.x, p.z); if (this.busy) { const b = this.busy; b.t += dt; if (b.wait && b.t > -.1) { b.wait = 0; this.play(b.name, .2, b.sp, true); } if (!b.done && b.t >= b.at) { b.done = true; b.cb?.(); } if (b.t >= b.dur) { this.busy = null; } }
     let mx = inp.x, mz = inp.y; if (this.busy || G.locked || this.climb) { mx = mz = 0; } const mag = Math.min(1, Math.hypot(mx, mz)); const S = G.stats; const spr = inp.sprint && mag > .5 && S.stam > 2; const dir = V(); if (mag > .05) { // the camera drifts round behind him as he walks. Once he has turned well away from it his course is held, so a steady thumb means a straight line and not a circle

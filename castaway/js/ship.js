@@ -4,7 +4,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng, noise, clamp } from './terrain.js';
 import { lit, U } from './gfx.js';
 import { roomMats, dress } from './shipdetail.js';
-import { topside, flatten } from './topside.js';
+import { topside, TOPS } from './topside.js';
+import { hullHalf, hullSkin, hullGear } from './hull.js';
 
 export class Geo { // batches boxes / quads per material with metre-scaled UVs
   constructor() { this.m = {}; }
@@ -56,39 +57,6 @@ export function shipMats(A, wreck) {
   M.deck = A.surf('deck', .4, { roughness: .8 }); M.wall = clean(A.surf('rust', .36, { color: 0xc3c8c0, roughness: .75, side: 2 }), .5); M.ceil = clean(A.surf('rust', .3, { color: 0xb9bab4, roughness: .85 }), .35); M.floor = A.surf('plate', .7, { color: 0xaaa9a2, roughness: .7 }); M.carpet = A.surf('cloth', .9, { color: 0x7d4038, roughness: 1 }); M.dark = new THREE.MeshStandardMaterial({ color: 0x1d2123, roughness: .72 }); M.glass = new THREE.MeshStandardMaterial({ color: 0x10181d, roughness: .08, metalness: .3 });
   M.orange = new THREE.MeshStandardMaterial({ color: 0xc9461a, roughness: .5 }); M.steel = A.surf('rust', .5, { color: 0x8b8f90, roughness: .55, metalness: .3 }); M.lamp = new THREE.MeshStandardMaterial({ color: 0x221a10, emissive: 0xffb36b, emissiveIntensity: wreck ? 3 : 14 }); M.torn = tornMat(A); M.plank = A.surf('deck', .4, { color: 0xf0e2cc, roughness: .85 }); if (M.plank.map) M.plank.onBeforeCompile = S => { lit(S); S.fragmentShader = S.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.33))),diffuseColor.rgb,.38);'); }; M.plank.customProgramCacheKey = () => 'plank'; return M;
 }
-const hullGeo = (L, B, keel, top, x0, x1, nx, ny, sheer) => { const P = [], U = [], I = []; for (let s = -1; s <= 1; s += 2) { const o = P.length / 3; for (let i = 0; i <= nx; i++) for (let j = 0; j <= ny; j++) { const x = x0 + (x1 - x0) * i / nx, v = j / ny, t = x / L + .5; const bow = clamp((t - .74) / .26, 0, 1), st = clamp((.1 - t) / .1, 0, 1); const T = top + sheer * bow * bow, y = keel + (T - keel) * v; let w = B / 2 * (1 - Math.pow(bow, 1.9 + v * 1.4)) * (1 - st * st * .35 * (1.3 - v)); w *= Math.pow(clamp(v * 3.2 + .1, 0, 1), .38); const xx = x + bow * bow * (v - .35) * 9; P.push(xx, y, s * w); U.push(xx * .16, y * .16); }
-  for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) { const a = o + i * (ny + 1) + j, b = a + ny + 1; if (s > 0) I.push(a, b, a + 1, b, b + 1, a + 1); else I.push(a, a + 1, b, b, a + 1, b + 1); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); return g; };
-
-// Weathered plating for the scanned wreck: the scan supplies form and colour, tiled rust, seams and rivets supply the close-up
-const PLATE = `
-  vec3 an=abs(vOn);an/=an.x+an.y+an.z;vec2 pu=an.z>an.x?vOp.xy:vOp.zy;if(an.y>.6)pu=vOp.xz;
-  float nearK=1.-smoothstep(30.,95.,length(vViewPosition));
-  vec3 d1=texture2D(tRu,pu*.31).rgb,d2=texture2D(tRu,pu*.083+.4).rgb;float dl=dot(d1,vec3(.33)),dm=dot(d2,vec3(.33));`;
-function hullMat(A, map, keel) {
-  const m = new THREE.MeshStandardMaterial({ map: keel ? null : map, roughness: .8, metalness: 0, side: THREE.DoubleSide });
-  m.onBeforeCompile = S => {
-    lit(S); S.uniforms.tRu = { value: A.t.rust }; S.uniforms.tRn = { value: A.t.rust_n }; S.vertexShader = 'varying vec3 vOp,vOn;\n' + S.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvOp=position;vOn=normal;');
-    S.fragmentShader = 'varying vec3 vOp,vOn;uniform sampler2D tRu,tRn;float gWet;vec3 gBump;\n' + S.fragmentShader.replace('#include <map_fragment>', `
-      ${keel ? '' : '#include <map_fragment>'}
-      if(!gl_FrontFacing&&vOp.y>.6&&vOp.y<4.){discard;} // cabins look out through the glass line
-      ${PLATE}
-      vec3 base=${keel ? 'mix(vec3(.17,.075,.05),vec3(.52,.53,.5),smoothstep(.7,1.1,vOp.y+(dl-.4)*.6))' : '(diffuseColor.rgb*1.12+.035)*mix(vec3(1.),vec3(1.05,1.,.93),.6)'};
-      {float hy=vOp.y+(dl-.4)*.25,sd=1.-smoothstep(.45,.75,an.y);float lum=dot(base,vec3(.33));vec3 navy=vec3(.030,.062,.115)*(.55+1.1*lum),anti=vec3(.23,.052,.030)*(.6+.8*lum),cream=vec3(.80,.77,.69)*(.32+.78*lum);
-      vec3 pc=hy<1.0?anti:hy<5.9?navy:hy<6.35?vec3(.62,.20,.05):cream;base=mix(mix(base,vec3(.34,.25,.17)*(.4+.9*lum),.8)*.8,pc,.88*sd);}
-      float side=1.-smoothstep(.45,.7,an.y);float white=smoothstep(.16,.42,dot(base,vec3(.33)));
-      float chip=smoothstep(.55,.8,dm*.9+dl*.5+(.35-.03*vOp.y)*.5);vec3 rust=mix(vec3(.20,.085,.035),vec3(.42,.2,.09),dl*1.4);
-      base=mix(base,base*(.6+.85*dl),.75);base=mix(base,rust,smoothstep(.15,.8,chip)*.8*side);
-      vec2 cell=vec2(pu.x/5.6+floor(pu.y/2.3)*.37,pu.y/2.3),fc=abs(fract(cell)-.5);float px=fwidth(cell.x)*1.2+.0035,py=fwidth(cell.y)*1.2+.0085;float seam=max(smoothstep(.5-px,.5,fc.x),smoothstep(.5-py,.5,fc.y))*side*nearK;
-      vec2 rv=abs(fract(vec2(pu.x,pu.y)*3.6)-.5);float rivet=smoothstep(.17,.09,length(rv))*smoothstep(.455,.47,fc.y)*side*nearK*(1.-smoothstep(12.,30.,length(vViewPosition)));
-      float streak=texture2D(tRu,vec2(pu.x*.5,pu.y*.025)).r;base=mix(base,rust*.9,side*smoothstep(.36,.62,streak)*.75*(1.-smoothstep(.0,.42,1.-fc.y*2.)));base*=1.-.5*seam;base*=1.+.35*rivet;
-      gWet=smoothstep(1.4,.1,vOp.y+(dm-.4)*2.);float weed=smoothstep(.9,-1.2,vOp.y+(dl-.4)*1.6);base=mix(base,mix(vec3(.05,.085,.03),vec3(.12,.13,.07),dl),weed*.75);base*=mix(1.,.5,gWet);
-      if(!gl_FrontFacing)base=mix(vec3(.46,.45,.40)*(.55+.7*dl),rust,smoothstep(.45,.75,dm*.7+dl*.4)*.75);
-      diffuseColor.rgb=base;vec3 nt=texture2D(tRn,pu*.31).rgb*2.-1.;gBump=(an.y>.6?vec3(nt.x,0.,nt.y):an.z>an.x?vec3(nt.x,nt.y,0.):vec3(0.,nt.y,nt.x))*nearK*.55-(an.z>an.x?vec3(0.,1.,0.):vec3(0.,1.,0.))*seam*.35;`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(.82,.3,gWet);').replace('#include <normal_fragment_maps>', 'normal=normalize(normal+(viewMatrix*vec4(gBump,0.)).xyz);');
-  };
-  m.customProgramCacheKey = () => 'hull' + (keel ? 1 : 0); return m;
-}
-
 export function buildLiner(A) { // the Meridian Star, afloat: 215 m, lit from end to end
   const G = new THREE.Group(), g = new Geo(), M = shipMats(A, false), nav = u => u; M.win = new THREE.MeshStandardMaterial({ color: 0x0a0f14, roughness: .12, metalness: .4, emissive: 0xffc484, emissiveIntensity: 3.4 }); const lm = { value: 1 };
   const facade = (m, all) => { m.onBeforeCompile = S => { lit(S); S.vertexShader = 'varying vec3 vOp,vOn;\n' + S.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvOp=position;vOn=normal;'); S.fragmentShader = 'varying vec3 vOp,vOn;float gL;vec3 gLc;float h1(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5);}\n' + S.fragmentShader.replace('#include <map_fragment>', all ? `{vec2 c=floor(vec2(vOp.x/1.9,vOp.y/2.6));float h=h1(c+(vOp.z>0.?7.:0.));vec2 f=fract(vec2(vOp.x/1.9,vOp.y/2.6));float cu=smoothstep(.30,.36,abs(f.x-.5))*(.55+.45*sin(f.x*90.));gL=step(.36,h)*(.35+.9*h1(c+3.1))*(.55+.6*f.y)*mix(1.,.45,cu)*(1.-.8*smoothstep(.47,.49,abs(f.x-.5)));gLc=mix(vec3(1.,.72,.4),vec3(1.,.9,.72),h1(c+9.));}` : `
@@ -104,9 +72,9 @@ export function buildLiner(A) { // the Meridian Star, afloat: 215 m, lit from en
   const mats = { white, dark, boat: M.orange, deck: A.surf('deck', .4, { roughness: .55 }), pool: new THREE.MeshStandardMaterial({ color: 0x0d5b70, roughness: .08, emissive: 0x2ec4e0, emissiveIntensity: .45 }) };
   A.g.liner.scene.traverse(o => { if (!o.isMesh) return; const n = o.material.name, q = o.geometry.clone(); if (n === 'deck') { const p = q.attributes.position, uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { uv[i * 2] = p.getX(i) * .4; uv[i * 2 + 1] = p.getZ(i) * .4; } q.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); } const m = new THREE.Mesh(q, mats[n] || white); m.name = n; m.castShadow = m.receiveShadow = true; G.add(m); });
   G.updateMatrixWorld(true); const rc = new THREE.Raycaster(), dn = new THREE.Vector3(0, -1, 0), top = (x, z) => { rc.set(new THREE.Vector3(x, 60, z), dn); const h = rc.intersectObject(G, true)[0]; return h ? h.point.y : 0; }, edge = (x, y, s) => { rc.set(new THREE.Vector3(x, y, s * 40), new THREE.Vector3(0, 0, -s)); const h = rc.intersectObject(G, true)[0]; return h ? Math.abs(h.point.z) : 0; };
-  G.userData.top = top; const dy = G.userData.deckY = top(30, 10.4); G.userData.rail = edge(30, dy - .5, 1) - .25;
+  G.userData.top = top; const dy = G.userData.deckY = top(30, 10.4); let zr = 13.4; while (zr > 5 && Math.abs(top(30, zr) - dy) > .7) zr -= .1; const rail = G.userData.rail = zr - .2;
   // open-deck rails, deck lamps, davits and tenders, swimming in detail the cameras pass close to
-  for (const s of [-1, 1]) { const Z = x => edge(x, dy - .5, s) - .25; for (let x = -72; x < 58; x += 2) { const z = Z(x), z1 = Z(x + 2), y = top(x, s * (z - .3)); if (Math.abs(y - dy) > .7) continue; g.box('white', x - .035, y, s * z - .035, x + .035, y + 1.12, s * z + .035); for (const h of [.35, .6, .85]) g.box('steel', x, y + h, s * z - .012, x + 2, y + h + .025, s * z + .012); g.box('white', x, y + 1.08, s * z - .05, x + 2, y + 1.15, s * z + .05); if ((x + 72) % 8 === 0) { g.box('white', x - .05, y + 1.1, s * (z - .1) - .05, x + .05, y + 3.1, s * (z - .1) + .05); g.box('lamp', x - .22, y + 3.1, s * (z - .1) - .1, x + .22, y + 3.22, s * (z - .1) + .1); } }
+  for (const s of [-1, 1]) { const Z = () => rail; for (let x = -72; x < 58; x += 2) { const z = Z(x), z1 = Z(x + 2), y = top(x, s * (z - .3)); if (Math.abs(y - dy) > .7) continue; g.box('white', x - .035, y, s * z - .035, x + .035, y + 1.12, s * z + .035); for (const h of [.35, .6, .85]) g.box('steel', x, y + h, s * z - .012, x + 2, y + h + .025, s * z + .012); g.box('white', x, y + 1.08, s * z - .05, x + 2, y + 1.15, s * z + .05); if ((x + 72) % 8 === 0) { g.box('white', x - .05, y + 1.1, s * (z - .1) - .05, x + .05, y + 3.1, s * (z - .1) + .05); g.box('lamp', x - .22, y + 3.1, s * (z - .1) - .1, x + .22, y + 3.22, s * (z - .1) + .1); } }
     for (let i = 0; i < 5; i++) { const x = -52 + i * 13, z = edge(x, 4.6, s) + .2, c = new THREE.CapsuleGeometry(1.25, 5.4, 8, 16); c.scale(1, 1, .95); c.rotateZ(Math.PI / 2); c.translate(x, 4.8, s * (z + .5)); g.put('orange', c); g.box('white', x - 3.3, 3.6, s * (z + .5) - 1.1, x + 3.3, 4.5, s * (z + .5) + 1.1); g.box('glass', x - 2.6, 5.05, s * (z + .5) - 1.24, x + 2.6, 5.5, s * (z + .5) + 1.24); for (const q of [-2.8, 2.8]) { g.box('white', x + q - .12, 3.4, s * z - .12, x + q + .12, 7, s * z + .12); g.box('white', x + q - .1, 6.8, s * (z + .4) - .9, x + q + .1, 7, s * (z + .4) + .9); } } }
   // string lights over the pool deck and the ship's name on the bow
   for (let i = 0; i < 7; i++) { const x = -34 + i * 13; for (let k = 0; k <= 12; k++) { const t = k / 12, z = -11 + 22 * t, y = dy + 6 - Math.sin(t * Math.PI) * 1.8; g.box('lamp', x - .07, y, z - .07, x + .07, y + .14, z + .07); } for (const s of [-1, 1]) g.cyl('white', x, dy + 3, s * 11, .06, 6, 'y'); }
@@ -119,7 +87,7 @@ export const ROOMS = [[20, 28], [10, 19.5], [0, 9.5], [-10, -.5], [-20, -10.5]];
 export class Wreck {
   constructor(A, pos, yaw, shN = 0) {
     this.A = A; this.g = new THREE.Group(); this.g.position.copy(pos); this.g.rotation.set(.055, yaw, .046, 'YXZ'); this.g.updateMatrixWorld(true); this.inv = this.g.matrixWorld.clone().invert(); this.half = new THREE.Vector3(33, 9.4, 9.6); this.center = new THREE.Vector3(-1.5, -2.9, 0);
-    this.fg = new THREE.Group(); this.g.add(this.fg); this.C = []; this.ramps = [{ x0: 28.6, x1: 40, z0: -4.6, z1: 4.6, y0: .7, y1: -2.9 }]; this.doors = []; this.lamps = []; this.spots = {}; this.lampMats = []; { const v = () => ({ value: new THREE.Vector3() }); this.light = { n: shN, uShip: { value: this.inv }, uLampT: U.uTime, tH: { value: null }, uCamL: v(), uBA: v(), uBB: v(), uPr: v() }; } const M = this.M = shipMats(A, true); roomMats(A, M); this.build(M); const had = new Set(this.g.children); dress(this, M); this.inner = [this.fg, ...this.g.children.filter(o => !had.has(o))];
+    this.fg = new THREE.Group(); this.g.add(this.fg); this.C = []; this.ramps = [{ x0: 28.6, x1: 40, z0: -4.6, z1: 4.6, y0: .7, y1: -2.9 }]; this.doors = []; this.lamps = []; this.spots = {}; this.lampMats = []; { const v = () => ({ value: new THREE.Vector3() }); this.light = { n: shN, uShip: { value: this.inv }, uLampT: U.uTime, uLampK: { value: 1 }, tH: { value: null }, uCamL: v(), uBA: v(), uBB: v(), uPr: v() }; } const M = this.M = shipMats(A, true); roomMats(A, M); this.build(M); const had = new Set(this.g.children); dress(this, M); this.inner = [this.fg, ...this.g.children.filter(o => !had.has(o))];
   }
   col(x0, y0, z0, x1, y1, z1, o) { const c = { x0, y0, z0, x1, y1, z1, ...o }; this.C.push(c); return c; }
   build(M) {
@@ -144,13 +112,12 @@ export class Wreck {
     for (let i = 0; i < 14; i++) { const z = (r() - .5) * 16, y = [3.6, .25, -3.5][i % 3], cv = new THREE.CatmullRomCurve3([new THREE.Vector3(24, y, z), new THREE.Vector3(29.5, y, z), new THREE.Vector3(30.4 + r(), y - .6 - r(), z + r() - .5), new THREE.Vector3(30.6 + r() * 1.6, y - 1.6 - r() * 1.4, z + r() * 1.6 - .8)]); g.put(i % 2 ? 'steel' : 'dark', new THREE.TubeGeometry(cv, 12, .035 + r() * .06, 7)); }
     for (let i = 0; i < 6; i++) { const z = -1.1 + (i % 3) * .28, y = i < 3 ? 3.62 : .2; const h = g.cyl('steel', 1.5, y, z, .06, 54, 'x'); }
     // the scanned hull, broken amidships, wraps the playable decks; the bow half lies further in, rolled over on the sand
-    const sm = {}; this.A.g.wreck.scene.traverse(o => { if (o.isMesh) { const n = o.name, k = /keel/.test(n) ? 'keel' : o.material.name; sm[k] = sm[k] || hullMat(this.A, o.material.map, k === 'keel'); } });
-    const half = (grp, re) => this.A.g.wreck.scene.traverse(o => { if (!o.isMesh || !re.test(o.name + '|' + o.parent.name)) return; const keel = /keel/.test(o.name); for (const s of keel ? [1] : [1, -1]) { const m = new THREE.Mesh(keel ? o.geometry : flatten(o.geometry, grp !== this.g), sm[keel ? 'keel' : o.material.name]); m.scale.z = s; m.castShadow = m.receiveShadow = true; m.name = 'hull'; grp.add(m); } });
-    half(this.g, /stern/); const bow = this.bow = new THREE.Group(); bow.position.set(50, .3, -30); bow.rotation.set(-.24, .82, .035, 'YXZ'); half(bow, /bow/); this.g.add(bow); { M.pool = new THREE.MeshStandardMaterial({ color: 0x1d5a58, roughness: .06 }); topside(g, false); const b = new Geo(); topside(b, true); bow.add(b.build(M)); }
+    const skin = hullSkin(this.A), half = (grp, bow) => { const q = hullHalf(bow, TOPS(bow)); for (const s of [1, -1]) { const m = new THREE.Mesh(q, skin); m.scale.z = s; m.castShadow = m.receiveShadow = true; m.name = 'hull'; grp.add(m); } };
+    M.brass = new THREE.MeshStandardMaterial({ color: 0x6d5a34, roughness: .55, metalness: .5 }); M.brass.onBeforeCompile = lit; half(this.g, false); hullGear(g, this.g, false, r, tornPlate); const bow = this.bow = new THREE.Group(); bow.position.set(50, .3, -30); bow.rotation.set(-.24, .82, .035, 'YXZ'); half(bow, true); this.g.add(bow); { M.pool = new THREE.MeshStandardMaterial({ color: 0x1d5a58, roughness: .06 }); topside(g, false); const b = new Geo(); topside(b, true); hullGear(b, bow, true, r, tornPlate); bow.add(b.build(M)); }
     // storey by storey, what the break laid open: decks, cabins, hanging plate
     const lv = [[4.1, 10.5, 29], [7.1, 10.1, 28.4], [10.1, 9.4, 27.6], [13.1, 8.8, 27.2]];
     lv.forEach(([y, zz, x1], k) => { if (k) { g.box('floor', 12, y - .22, -zz, x1 + r() * .8, y, zz, .4); g.box('ceil', 12, y - .26, -zz, x1, y - .22, zz, .3); } g.box('dark', 11.8, y, -zz, 12, y + 3, zz);
-      for (let j = -3; j <= 3; j++) { const z = j * zz * .27 + r() * .5, l = 5 + r() * 5; g.box(j % 2 ? 'wall' : 'white', x1 - l, y, z - .06, x1 - .4 - r() * 1.6, y + 2.78, z + .06, .34); if (r() < .75) g.box('carpet', x1 - 4 - r() * 2, y, z + .3, x1 - 2.2, y + .5, z + 1.5); if (r() < .6) g.box('white', x1 - 5.5, y, z + 1.7, x1 - 4.9, y + 1.9, z + 2.4); if (r() < .5) g.box('orange', x1 - 2 - r(), y, z + .4, x1 - 1.4, y + .35, z + .9); }
+      for (let j = -3; j <= 3; j++) { const z = Math.min(j * zz * .27 + r() * .5, zz - 2.7), l = 5 + r() * 5; g.box(j % 2 ? 'wall' : 'white', x1 - l, y, z - .06, x1 - .4 - r() * 1.6, y + 2.78, z + .06, .34); if (r() < .75) g.box('carpet', x1 - 4 - r() * 2, y, z + .3, x1 - 2.2, y + .5, z + 1.5); if (r() < .6) g.box('white', x1 - 5.5, y, z + 1.7, x1 - 4.9, y + 1.9, z + 2.4); if (r() < .5) g.box('orange', x1 - 2 - r(), y, z + .4, x1 - 1.4, y + .35, z + .9); }
       for (let i = 0; i < 11; i++) { const p = tornPlate(.35 + r() * r() * 1.5, .9 + r() * 1.7, r() < .8 ? -.35 - r() * .35 : .12, r); p.rotateX(-Math.PI / 2); p.translate(x1 - .15, y - .1 + (k ? 0 : 3), (r() - .5) * 2 * zz); g.put('torn', p); }
       for (let i = 0; i < 11; i++) { const z = (r() - .5) * 1.9 * zz, L = .8 + r() * 2.6, cv = new THREE.CatmullRomCurve3([new THREE.Vector3(x1 - 2.5, y + 2.6, z), new THREE.Vector3(x1 + .1, y + 2.55, z), new THREE.Vector3(x1 + .5 + r() * .6, y + 2.3 - L * .4, z + r() - .5), new THREE.Vector3(x1 + .3 + r(), y + 2.4 - L, z + r() * 1.4 - .7)]); g.put(i % 3 ? 'dark' : 'steel', new THREE.TubeGeometry(cv, 12, i % 3 ? .02 : .05 + r() * .05, 6)); } });
     // ribs and torn shell plates around the rim

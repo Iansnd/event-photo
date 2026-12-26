@@ -18,7 +18,6 @@ Picture quality (Battery saver, Phone, iPad, Desktop) is picked from the device,
 
 ## Credits
 
-- Shipwreck: scan by Sircher, https://sketchfab.com/3d-models/0c3b206157764a358fb2b16e4d90f0b3, CC BY 4.0 (straightened, split in two, decimated, new keel)
 - Cruise ship: farhad.Guli, https://sketchfab.com/3d-models/bb782326932e4c179e34f3d6c8e36b86, CC BY 4.0 (decimated, new materials)
 - Banana plant: Nzr.3d, https://sketchfab.com/3d-models/3b658ecad29f4d9a9606dbf8fea7c9bb, CC BY 4.0 (decimated)
 - Kapok and banyan: generated for this game, using Poly Haven bark and leaves

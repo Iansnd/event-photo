@@ -4,18 +4,12 @@ import { rng, noise, clamp } from './terrain.js';
 
 // [x0, x1, half width at x0, half width at x1, deck height] in ship space
 const STERN = [[-38.4, -27.4, 6.6, 7.4, 11.0], [-27.4, -20, 7.4, 7.6, 12.45], [-20, -1, 8.35, 8.7, 13.0], [-1, 9.4, 8.7, 8.8, 13.75], [9.4, 26.9, 8.85, 8.85, 16.35]];
-const BOW = [[1.6, 13.2, 8.5, 7.9, 16.1], [13.2, 27, 8.2, 6.6, 11.35], [27, 41.2, 6.6, 2.3, 11.6]];
+const BOW = [[1.6, 13.2, 8.5, 7.9, 16.1], [13.2, 27, 9.8, 8, 11.35], [27, 41.2, 8, 2.5, 11.6]];
 // side promenades: [x0, x1, height, outer half width]
-const PROM = [[-37.6, -30.4, 10.55, 9.9], [-30.4, -20, 9.15, 10.1], [-20, -1, 9.75, 10.5], [-1, 11, 10.05, 10.6], [11, 27, 11.35, 10.6]], BPROM = [[2, 13.2, 11.3, 9.6]];
+const PROM = [[-37.6, -30.4, 10.55, 9.9], [-30.4, -20, 9.15, 10.1], [-20, -1, 9.75, 10.5], [-1, 11, 10.05, 10.6], [11, 27, 11.35, 10.6]], BPROM = [[2, 13.2, 11.3, 9.9]];
 const wide = (d, x) => d[2] + (d[3] - d[2]) * clamp((x - d[0]) / (d[1] - d[0]), 0, 1);
-const flat = new Map();
-
-export function flatten(geo, bow) { // press the scan's soft lumps down under the new decks
-  const id = geo.uuid + (bow ? 'b' : 's'); if (flat.has(id)) return flat.get(id);
-  const g = geo.clone(), src = g.attributes.position, p = new THREE.BufferAttribute(new Float32Array(src.count * 3), 3), T = bow ? BOW : STERN, Q = bow ? BPROM : PROM;
-  for (let i = 0; i < src.count; i++) { const x = src.getX(i), z = Math.abs(src.getZ(i)); let y = src.getY(i); const j = T.findIndex(d => x >= d[0] - .4 && x < d[1] + .1); if (j >= 0) { const d = T[j], w = wide(d, x); let top = d[4] - .22; for (const n of [T[j - 1], T[j + 1]]) if (n && (Math.abs(x - n[0]) < .8 || Math.abs(x - n[1]) < .8)) top = Math.min(top, n[4] - .22); if (y > top && z < w + .9) y = top - .02 * Math.max(0, z - w); } const q = Q.find(d => x >= d[0] - .2 && x < d[1] + .2); if (q && j >= 0 && z > wide(T[j], x) - .5 && y > q[2] - .2) y = q[2] - .2 - .05 * Math.max(0, z - q[3]); p.setXYZ(i, x, y, src.getZ(i)); }
-  g.setAttribute('position', p); g.computeVertexNormals(); g.computeBoundingSphere(); flat.set(id, g); return g;
-}
+// where the shell plating ends: under each promenade, and a bulwark round the bow
+export const TOPS = bow => bow ? [[-5, 13.2, 11.3, 9.95], [13.2, 27, 11.35, 9.9], [27, 60, 12.5, 8]] : PROM.map(([a, b, y, z]) => [a, b, y, z + .06]);
 
 function slab(g, k, d, y0, y1, out, s) { // deck plate with tapering sides
   const [x0, x1, w0, w1] = d, a = [x0 - out * .5, w0 + out], b = [x1 + out * .5, w1 + out], q = new THREE.BufferGeometry(), P = [], U = [];
@@ -43,11 +37,11 @@ function winch(g, x, y, z) { g.box('steel', x - .7, y, z - 1.1, x + .7, y + .14,
 export function topside(g, bow) {
   const r = rng(bow ? 611 : 407), T = bow ? BOW : STERN;
   T.forEach((d, i) => { const [x0, x1, , , y] = d, lo = Math.min(T[i - 1]?.[4] ?? 99, T[i + 1]?.[4] ?? 99), below = lo < y - .4 ? lo - .1 : y - 1.5;
-    slab(g, 'white', d, y - .30, y - .03, .18, .2); slab(g, 'plank', d, y - .03, y, .02, .4); tier(g, d, Math.min(below, y - 1.2), r, { win: y - below > 2, front: bow && i === 0 ? 1 : !bow && i === T.length - 1 ? -1 : 0 });
+    slab(g, 'white', d, y - .30, y - .03, .18, .2); slab(g, 'plank', d, y - .03, y, .02, .4); if (!bow || !i) tier(g, d, Math.min(below, y - 1.2), r, { win: y - below > 2, front: bow && i === 0 ? 1 : !bow && i === T.length - 1 ? -1 : 0 });
     const side = s => { const e = .02; rail(g, V(x0 + .3, y, s * (wide(d, x0) + e)), V(x1 - .3, y, s * (wide(d, x1) + e)), r, bow ? .16 : .1); }; side(1); side(-1);
     for (const [x, n] of [[x0, T[i - 1]], [x1, T[i + 1]]]) { if (n && n[4] > y || !n && (bow ? x < 5 : x > 20)) continue; const w = wide(d, x), open = n ? 1.1 : 0; if (open) { rail(g, V(x, y, -w), V(x, y, -open), r); rail(g, V(x, y, open), V(x, y, w), r); const dy = y - n[4], m = Math.max(2, Math.round(dy / .22)), s = x === x0 ? -1 : 1; for (let k = 0; k < m; k++) g.box('steel', Math.min(x + s * k * .28, x + s * (k + 1) * .28), y - (k + 1) * dy / m, -.9, Math.max(x + s * k * .28, x + s * (k + 1) * .28), y - (k + 1) * dy / m + .06, .9, .5); } else rail(g, V(x + .1, y, -w), V(x + .1, y, w), r); }
     for (let k = 0; k < 14; k++) { const x = x0 + 1 + r() * (x1 - x0 - 2), z = (r() - .5) * 1.8 * (wide(d, x) - .8), l = .5 + r() * 1.6, q = new THREE.BoxGeometry(l, .04, .1 + r() * .3); q.rotateY(r() * 6); q.translate(x, y + .03 + r() * .04, z); g.put(r() < .6 ? 'plank' : 'white', q); } });
-  for (const [x0, x1, y, zo] of bow ? BPROM : PROM) { const d = T.find(t => x0 + .5 >= t[0] && x0 + .5 < t[1]) || T[0]; for (const s of [-1, 1]) { const zi = Math.min(d[2], d[3]) - .5, a = s > 0 ? zi : -zo, b = s > 0 ? zo : -zi; g.box('white', x0, y - .34, a, x1, y - .03, b, .2); g.box('plank', x0, y - .03, a, x1, y, b, .4); rail(g, V(x0 + .1, y, s * (zo - .08)), V(x1 - .1, y, s * (zo - .08)), r, .12); for (let x = x0 + .3; x < x1; x += 3.1) bar(g, 'white', V(x, y, s * (zo - .35)), V(x, d[4] - .2, s * (Math.max(d[2], d[3]) + .05)), .05, 6); } tier(g, [x0 - .1, x1 + .1, d[2], d[3], d[4] - .25], y, r); }
+  for (const [x0, x1, y, zo] of bow ? BPROM : PROM) { const d = T.find(t => x0 + .5 >= t[0] && x0 + .5 < t[1]) || T[0]; for (const s of [-1, 1]) { const zi = Math.min(d[2], d[3]) - .5, a = s > 0 ? zi : -zo, b = s > 0 ? zo : -zi; g.box('white', x0, y - .34, a, x1, y - .03, b, .2); g.box('plank', x0, y - .03, a, x1, y, b, .4); rail(g, V(x0 + .1, y, s * (zo - .08)), V(x1 - .1, y, s * (zo - .08)), r, .12); for (let x = x0 + .3; x < x1; x += 3.1) bar(g, 'white', V(x, y, s * (zo - .35)), V(x, d[4] - .2, s * (Math.max(d[2], d[3]) + .05)), .05, 6); } tier(g, [x0 - .1, x1 + .1, d[2], d[3], d[4] - .25], y, r, { front: bow ? 1 : x1 > 26 ? -1 : 0 }); }
   if (!bow) {
     // pool deck
     const y = 13.0; for (const [a, b, c, d] of [[-14.6, -14.2, -3.4, 3.4], [-6.4, -6, -3.4, 3.4], [-14.6, -6, -3.4, -3], [-14.6, -6, 3, 3.4]]) g.box('white', a, y, c, b, y + .34, d, .3); g.box('pool', -14.2, y, -3, -6.4, y + .2, 3); for (const s of [-.22, .22]) { bar(g, 'steel', V(-6.1, y + .2, 1.8 + s), V(-6.1, y + 1.2, 1.8 + s), .025); bar(g, 'steel', V(-6.1, y + 1.2, 1.8 + s), V(-6.8, y + .9, 1.8 + s), .025); }

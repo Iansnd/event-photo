@@ -1,0 +1,16 @@
+node_modules/
+www/
+android/.gradle/
+android/build/
+android/app/build/
+android/app/src/main/assets/public/
+android/local.properties
+ios/App/App/public/
+ios/App/build/
+*.keystore
+*.p8
+*.apk
+*.aab
+*.ipa
+build/
+shots/

@@ -26,9 +26,9 @@ lampAt(P,q,n,vv,a2,I*sh,.9,.24);}}}
 float nv=max(dot(n,vv),0.);vec3 f=gD*material.diffuseColor;FABRIC
 outgoingLight-=(reflectedLight.indirectDiffuse+reflectedLight.indirectSpecular*.8)*(1.-ao);outgoingLight+=vec3(1.,.74,.49)*1.5*(f*(.5+.5*ao)*(gn.y<-.7?.6:1.)+gS*mix(ao,1.,.4));}}
 #include <opaque_fragment>`;
-const LFN = `uniform mat4 uShip;uniform sampler2D tH;uniform vec3 uCamL,uBA,uBB,uPr;uniform float uLampT;varying vec3 vLp,vLn;vec3 gD,gS;
+const LFN = `uniform mat4 uShip;uniform sampler2D tH;uniform vec3 uCamL,uBA,uBB,uPr;uniform float uLampT,uLampK;varying vec3 vLp,vLn;vec3 gD,gS;
 float hAt(vec2 p,float lv,float l){vec2 u=vec2((p.x+32.)/62.,clamp((p.y+9.4)/18.8,.01,.99)*.5+lv*.5);return textureLod(tH,u,l).r;}
-`, LFN2 = `void lampAt(vec3 P,vec3 q,vec3 n,vec3 v,float a,float I,float k0,float k1){vec3 d=P-q;float l=length(d);d/=l;float nl=max(dot(n,d),0.);float E=I/(k0+l*l*k1);gD+=E*(nl*.93+.07);float w=min(1.,a+.05);vec3 H=normalize(d+v);float nh=max(dot(n,H),0.),w2=w*w,dn=nh*nh*(w2-1.)+1.;float D=w2/(3.1416*dn*dn);vec3 F=gF0+(1.-gF0)*pow(1.-max(dot(v,H),0.),5.);gS+=F*min(D*.25,9.)*nl*E*2.2;}
+`, LFN2 = `void lampAt(vec3 P,vec3 q,vec3 n,vec3 v,float a,float I,float k0,float k1){vec3 d=P-q;float l=length(d);d/=l;float nl=max(dot(n,d),0.);float E=I*uLampK/(k0+l*l*k1);gD+=E*(nl*.93+.07);float w=min(1.,a+.05);vec3 H=normalize(d+v);float nh=max(dot(n,H),0.),w2=w*w,dn=nh*nh*(w2-1.)+1.;float D=w2/(3.1416*dn*dn);vec3 F=gF0+(1.-gF0)*pow(1.-max(dot(v,H),0.),5.);gS+=F*min(D*.25,9.)*nl*E*2.2;}
 `;
 export function lampify(m, W) {
   if (m.userData.lamp) return m; const old = m.onBeforeCompile, key = m.customProgramCacheKey?.call(m) || '', fab = !!m.userData.fab, N = W.light.n; m.userData.lamp = 1; W.lampMats.push(m); m.defines = { ...m.defines, SH_N: N };
