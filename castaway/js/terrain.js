@@ -160,10 +160,15 @@ export class Island {
     const un = this.un = { tA: { value: A.terA }, tN: { value: A.terN }, tCtl: { value: this.cTex }, tNr: { value: this.nTex }, tG: { value: grains() }, uSand: col((s.sand || [1, 1, 1]).map((v, i) => v * [1.08, 1.06, 1.02][i] * (s.sandL === 8 ? .105 : 1))), uGround: col(s.ground), uRock: col(s.rock), uGrassC: col(s.grass), uBed: col(s.bed), uLay: { value: new THREE.Vector4(s.groundL ?? 2, s.grassL ?? 3, s.rockL ?? 5, s.sandL === 8 ? 0 : s.sandL ?? 0) }, uFx: U.uFx, uTime: U.uTime, uWet: U.uWet, uHS: { value: N }, uDry: { value: s.dry || 0 } };
     const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
     m.onBeforeCompile = S => {
-      lit(S); Object.assign(S.uniforms, un);
+      lit(S); Object.assign(S.uniforms, un); S.uniforms.uLeg = U.uLeg;
       S.vertexShader = S.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp,vWn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWp=position;vWn=normal;');
       S.fragmentShader = S.fragmentShader.replace('#include <common>', `#include <common>
-        precision highp sampler2DArray;uniform sampler2DArray tA,tN;uniform sampler2D tCtl,tNr,uFx,tG;uniform vec3 uSand,uGround,uRock,uGrassC,uBed;uniform vec4 uLay;uniform float uTime,uWet,uHS,uDry;varying vec3 vWp,vWn;vec3 gN;float gR;
+        precision highp sampler2DArray;
+        #define LEGSH
+        // Jack's own legs, traced exactly: sharp where the foot touches, softer further off, whatever the shadow map can afford
+        uniform vec3 uLeg[8];float capSh(vec3 o,vec3 d,vec3 a,vec3 b,float r){vec3 ba=b-a,oa=o-a;float od=dot(oa,d),db=dot(d,ba),bb=dot(ba,ba),ob=dot(oa,ba),k=max(bb-db*db,1e-5);float t=max((db*ob-od*bb)/k,0.),s=clamp((ob-od*db)/k,0.,1.);t=max(dot(a+ba*s-o,d),0.);float w=.010+.030*t;return smoothstep(-w,w,length(a+ba*s-o-d*t)-r);}
+        float legSh(vec3 p,vec3 d){vec2 q=p.xz-uLeg[1].xz;if(dot(q,q)>12.)return 1.;float s=1.;for(int i=0;i<8;i+=4){s*=capSh(p,d,uLeg[i],uLeg[i+1],.036)*capSh(p,d,uLeg[i+1],uLeg[i+2],.058)*capSh(p,d,uLeg[i+2],uLeg[i+3],.082);}return s;}
+        uniform sampler2DArray tA,tN;uniform sampler2D tCtl,tNr,uFx,tG;uniform vec3 uSand,uGround,uRock,uGrassC,uBed;uniform vec4 uLay;uniform float uTime,uWet,uHS,uDry;varying vec3 vWp,vWn;vec3 gN;float gR;
         float gK,gF,gW;
         // one scanned material: two offset samples hide the tiling, scanned height lets materials interlock
         // Every sample keeps a fixed world scale; only the blend between the close and the far one depends on distance, so nothing slides

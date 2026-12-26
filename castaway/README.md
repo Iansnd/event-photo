@@ -21,7 +21,7 @@ Picture quality (Battery saver, Phone, iPad, Desktop) is picked from the device,
 - Banana plant: Nzr.3d, https://sketchfab.com/3d-models/3b658ecad29f4d9a9606dbf8fea7c9bb, CC BY 4.0 (decimated)
 - Kapok and banyan: generated for this game, using Poly Haven bark and leaves
 - Plants, rocks, props, skies and ground textures: Poly Haven, CC0
-- Jack (new version), all CC BY 4.0 and modified (cut up, refitted, recoloured): head from "Survivor 3d realtime portrait" by kisjuhasz.gabor, https://sketchfab.com/3d-models/3b23c34b511f44019d46f5e378de9e39; clothing from "CyberPunk Character" by AlekseiPresnaykov, https://sketchfab.com/3d-models/bd161bb708a941f0b436c2e95eafc755; "Backpack" by lizedwards, https://sketchfab.com/3d-models/94f5ad3433c54aa788cd0d65463027aa
+- Jack, all CC BY 4.0 and modified (re-posed, retargeted, recoloured, parts removed): body, face, clothes and rig from "Man" by thejagstudio, https://sketchfab.com/3d-models/3af196cfa5254227ba169c04bea427f9; "Backpack" by lizedwards, https://sketchfab.com/3d-models/94f5ad3433c54aa788cd0d65463027aa; hair and beard strands from "Man base mesh" by BlakkMato, https://sketchfab.com/3d-models/man-base-mesh-a870a28384fb428da535b6a816fea73e
 - Jack: character and walking, running and idle motion capture from Microsoft Rocketbox, MIT (`vendor/rocketbox-license.txt`), retextured. Action clips: Quaternius, CC0
 - Jack's swimming, diving and wood chopping: the data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. Converted by codepawl/cmu-mocap-glb, retargeted here
 - Fish: BarramundiFish, Microsoft via Khronos glTF samples, CC0

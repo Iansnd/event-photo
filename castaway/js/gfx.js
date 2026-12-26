@@ -17,11 +17,11 @@ export const U = {
   uMoonDir: u(V3(-.4, .6, -.5).normalize()),
   uHeight: u(null), uHSize: u(520), uFx: u(null), uFoam: u(null), uWA: u(null), uWB: u(null), uWave: u(1), uFogDen: u(.0011), uFogTint: u(V3(1, 1, 1)),
   uWreckInv: u(new THREE.Matrix4()), uWreckHalf: u(V3(0, 0, 0)), uWreckOn: u(0), uCaust: u(1),
-  uWaterAbs: u(V3(.36, .085, .07)), uWaterDeep: u(V3(.006, .042, .062)), uWaterShal: u(V3(.045, .185, .175)), uWind: u(1), uWet: u(0), uPlayer: u(V3(0, 0, 0)), uCloudK: u(1), uInside: u(0), uMist: u(new THREE.Vector2(.5, 2)),
+  uWaterAbs: u(V3(.36, .085, .07)), uWaterDeep: u(V3(.006, .042, .062)), uWaterShal: u(V3(.045, .185, .175)), uWind: u(1), uWet: u(0), uPlayer: u(V3(0, 0, 0)), uCloudK: u(1), uInside: u(0), uLeg: u(Array.from({ length: 8 }, () => V3(0, -999, 0))), uMist: u(new THREE.Vector2(.5, 2)),
 };
 
 // Drifting cloud shadows and gusts, shared by every lit surface so the whole landscape moves together
-THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );\n#ifdef CLOUDS\ndirectLight.color*=cloudSh(transpose(mat3(viewMatrix))*(-vViewPosition)+cameraPosition);\n#endif');
+THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );\n#ifdef CLOUDS\ndirectLight.color*=cloudSh(transpose(mat3(viewMatrix))*(-vViewPosition)+cameraPosition);\n#endif\n#ifdef LEGSH\ndirectLight.color*=legSh(vWp,transpose(mat3(viewMatrix))*directLight.direction);\n#endif');
 const CLOUD = `#define CLOUDS
 uniform sampler2D uFxC;uniform float uTimeC,uCloudK;uniform vec3 uSunDirC;
 float cloudSh(vec3 p){vec2 q=(p.xz-uSunDirC.xz/max(.25,uSunDirC.y)*p.y)*.0021+uTimeC*vec2(.0042,.0021);float n=textureLod(uFxC,q,0.).g*.62+textureLod(uFxC,q*2.7+uTimeC*.001,0.).g*.38;return mix(1.,smoothstep(.36,.58,n)*.72+.28,uCloudK);}
@@ -80,7 +80,7 @@ export class Gfx {
     r.outputColorSpace = THREE.LinearSRGBColorSpace; r.toneMapping = THREE.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.autoClear = false; r.info.autoReset = false;
     this.scene = new THREE.Scene(); this.trans = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(58, 1, .12, 3600);
     this.exposure = 1; this.scale = 1; this.fade = 1; this.sat = 1; this.under = 0; this.dmg = 0; this.bars = 0; this.dof = 0; this.heat = 0; this.lens = 0;
-    this.sun = new THREE.DirectionalLight(0xffffff, 4); this.sun.castShadow = true; const s = this.sun.shadow; s.mapSize.set(q.shadow, q.shadow); s.camera.near = 1; s.camera.far = 260; this.shR = q.shadow < 1500 ? 34 : 48; s.camera.left = s.camera.bottom = -this.shR; s.camera.right = s.camera.top = this.shR; s.bias = -.0004; s.normalBias = .05; s.radius = 1.6;
+    this.sun = new THREE.DirectionalLight(0xffffff, 4); this.sun.castShadow = true; const s = this.sun.shadow; s.mapSize.set(q.shadow, q.shadow); s.camera.near = 1; s.camera.far = 260; this.shR = q.shadow < 1500 ? 34 : 48; s.camera.left = s.camera.bottom = -this.shR; s.camera.right = s.camera.top = this.shR; s.bias = -.00012; s.normalBias = .05; s.radius = 1.6;
     this.scene.add(this.sun, this.sun.target);
     this.fsScene = new THREE.Scene(); this.fsCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.fsMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.fsMesh.frustumCulled = false; this.fsScene.add(this.fsMesh);
     this.pm = new THREE.PMREMGenerator(r); this.makeSky(); this.makePasses(); this.makeWater(); this.resize();
