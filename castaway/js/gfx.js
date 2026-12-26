@@ -162,23 +162,23 @@ export class Gfx {
             vec3 col=sc;if(k>0.){vec3 r=normalize(refract(-V,n,1.33));vec3 sk=skyCol(vec3(r.x,abs(r.y),r.z),1.);sk+=uSunCol*2.*pow(max(dot(r,L),0.),90.);float dd=texture2D(tDepth,suv+off).r;if(dd<.99999)sk=mix(sk,texture2D(tCol,suv+off).rgb,.8);{float iw=inWreck(vec3(vW.x,-.5,vW.z));sk=mix(sk,dd<.99999?texture2D(tCol,suv+off*.6).rgb:uAmb*.05,iw);k=max(k,iw*.25);}col=mix(col,sk,smoothstep(0.,.28,k)*.85);}
             gl_FragColor=vec4(col*T+sc*(1.-T),1.);return;}
           float d0=lin(texture2D(tDepth,suv).r);float th=max(0.,d0-wz)*D/wz;
-          vec2 off=N.xz*vec2(1.,.8)*.22*min(1.,th*.35)/(1.+wz*.12);float d1=lin(texture2D(tDepth,suv+off).r);if(d1<wz+.02){off=vec2(0.);d1=d0;}
-          float tk=max(0.,d1-wz)*D/wz;vec3 bed=texture2D(tCol,suv+off).rgb;vec3 T=exp(-tk*uWaterAbs);
-          float sh=exp(-max(vDep,0.)*.17);vec3 scat=mix(uWaterDeep,uWaterShal,sh*.85);float sss=pow(max(dot(V,-normalize(L+N*.35)),0.),3.)*max(0.,vCr+.25);
+          vec2 sm=(vSl*.6+(a1+a2.yx)*.34)*calm;vec2 off=-sm*vec2(1.,.8)*.20*min(1.,th*.35)/(1.+wz*.10);float d1=lin(texture2D(tDepth,suv+off).r);if(d1<wz+.02){off=vec2(0.);d1=d0;}
+          float tk=max(0.,d1-wz)*D/wz;vec3 bed=texture2D(tCol,suv+off).rgb;float rfn=texture2D(uFx,p*.0085+.17).g*.62+texture2D(uFx,p*.031).g*.38;float reef=smoothstep(.50,.60,rfn)*smoothstep(1.1,2.6,vDep)*smoothstep(13.,6.,vDep)*smoothstep(.55,.9,tk*V.y/max(vDep,.1))*(1.-inWreck(vec3(p.x,0.,p.y)));bed*=mix(vec3(1.),vec3(.20,.30,.27),reef*.85);vec3 T=exp(-tk*uWaterAbs);
+          float sh=exp(-max(vDep,0.)*.17);vec3 scat=mix(uWaterDeep*vec3(.8,1.05,1.35),uWaterShal,sh*.85)*(1.-.35*reef);float sss=pow(max(dot(V,-normalize(L+N*.35)),0.),3.)*max(0.,vCr+.25);
           vec3 body=(scat+uWaterShal*sss*1.4)*lit;vec3 col=bed*T+body*(1.-T);
-          float NV=max(dot(N,V),.001);float F=.02+.98*pow(1.-NV,5.);F*=1.-.35*smoothstep(200.,2000.,D);
-          vec3 R=reflect(-V,N);R.y=abs(R.y);R=normalize(R+vec3(0.,.02,0.));vec3 rf=skyCol(R,1.5+min(3.5,D*.012));
+          vec3 Ns=normalize(vec3(-mix(sl.x,sm.x,.45),1.,-mix(sl.y,sm.y,.45)));float NV=max(dot(Ns,V),.001);float F=.02+.98*pow(1.-NV,5.);F*=1.-.48*smoothstep(15.,260.,D);
+          vec3 R=reflect(-V,Ns);R.y=sqrt(R.y*R.y+.02);R=normalize(R);vec3 rf=skyCol(R,4.6);rf/=1.+max(0.,dot(rf,vec3(.3,.6,.1))-.55)*.9;
           #if SSR_N>0
           if(F>.03&&D<420.){vec3 Rm=R;R=reflect(-V,normalize(vec3(-slr.x,1.,-slr.y)));R.y=max(abs(R.y),.02);vec3 q=vW;float st=.25+D*.035;for(int i=0;i<SSR_N;i++){q+=R*st;st*=1.32;vec4 h=uVP*vec4(q,1.);if(h.w<=0.)break;vec3 s=h.xyz/h.w*.5+.5;if(s.x<0.||s.x>1.||s.y<0.||s.y>1.)break;float zs=texture2D(tDepth,s.xy).r;if(zs<.99999){float dz=lin(s.z)-lin(zs);if(dz>0.&&dz<st*2.2+1.){vec3 qa=q-R*(st/1.32),qb=q;for(int j=0;j<4;j++){vec3 qm=(qa+qb)*.5;vec4 hm=uVP*vec4(qm,1.);vec3 sm=hm.xyz/hm.w*.5+.5;if(lin(sm.z)>lin(texture2D(tDepth,sm.xy).r))qb=qm;else qa=qm;}h=uVP*vec4(qb,1.);s=h.xyz/h.w*.5+.5;vec2 ed=smoothstep(vec2(0.),vec2(.12),s.xy)*smoothstep(vec2(1.),vec2(.88),s.xy);rf=mix(rf,min(texture2D(tCol,s.xy).rgb,vec3(3.)),ed.x*ed.y*(1.-.75*smoothstep(25.,140.,D))*smoothstep(1.2,.3,abs(lin(s.z)-lin(texture2D(tDepth,s.xy).r))));break;}}}R=Rm;}
           #endif
           float edge=clamp(th*5.,0.,1.);col=mix(col,rf,F*edge);
-          vec3 H=normalize(L+V);float nh=max(dot(N,H),0.);vec3 nx=dFdx(N),ny=dFdy(N);float ro=.012+.0004*min(D,300.)+min(.22,.5*(dot(nx,nx)+dot(ny,ny)));float dg=ro/(3.14159*pow(nh*nh*(ro-1.)+1.,2.));col+=uSunCol*min(dg*.040,5.)*(.02+.98*pow(1.-max(dot(V,H),0.),5.))*edge*step(0.,L.y);
+          vec3 H=normalize(L+V);float nh=max(dot(N,H),0.);vec3 nx=dFdx(N),ny=dFdy(N);float ro=.055+.0006*min(D,300.)+min(.22,.5*(dot(nx,nx)+dot(ny,ny)));float dg=ro/(3.14159*pow(nh*nh*(ro-1.)+1.,2.));col+=uSunCol*min(dg*.040,5.)*(.02+.98*pow(1.-max(dot(V,H),0.),5.))*edge*step(0.,L.y);
           // foam: shore lines rolling in, contact foam on hull and rocks, whitecaps in heavy seas
           vec2 fw=vec2(sin(p.y*.7+t*.5),cos(p.x*.6+t*.4))*.05;float f1=texture2D(uFoam,p*.13+fw+vec2(t*.01,-t*.007)).r,f2=texture2D(uFoam,p*.47-fw).r;float ft=mix(f1,f2,.42);float nz=texture2D(uFx,p*.031+t*.003).g;
-          float dep=max(0.,vDep+vW.y);float swsh=smoothstep(.42+nz*.35,.0,dep);float br=brk(p,vDep);float trail=smoothstep(.0,1.,br)*(1.-smoothstep(.9,1.,br)*.0);trail=pow(br,1.6)*smoothstep(2.5,.4,vDep)*.62*(1.-inWreck(vec3(p.x,0.,p.y)));
-          float cov=max(swsh*.6,trail*(.25+nz*.8));cov=max(cov,smoothstep(.6,1.,vBr)*.8);cov=max(cov,smoothstep(.34,.0,th*max(.25,V.y))*.42*step(.3,vDep));cov=max(cov,smoothstep(.62,1.15,vCr*uWave*.55+nz*.35)*smoothstep(1.4,2.6,uWave)*.9);cov=max(cov,smoothstep(1.05,1.5,vCr+nz*.6)*.35*smoothstep(3.,6.,vDep));
+          float dep=max(0.,vDep+vW.y);float swsh=smoothstep(.42+nz*.35,.0,dep);float br=brk(p,vDep);float trail=smoothstep(.0,1.,br)*(1.-smoothstep(.9,1.,br)*.0);trail=pow(br,1.8)*smoothstep(3.3,.5,vDep)*.95*(1.-inWreck(vec3(p.x,0.,p.y)));
+          float cov=max(swsh*.6,trail*(.25+nz*.8));cov=max(cov,smoothstep(.6,1.,vBr)*.8);cov=max(cov,smoothstep(.34,.0,th*max(.25,V.y))*.42*step(.3,vDep));cov=max(cov,smoothstep(.62,1.15,vCr*uWave*.55+nz*.35)*smoothstep(1.4,2.6,uWave)*.9);
           cov*=smoothstep(-.3,-.05,vDep);cov*=mix(1.,.2,inWreck(vec3(p.x,0.,p.y)))*step(-30.,-vDep);float foam=smoothstep(1.-cov,1.-cov+.26,ft)*smoothstep(0.,.12,cov)*smoothstep(.0,.05,th);
-          vec3 fcol=(uSunCol*.17*(.6+.4*dot(N,L))+uAmb*.45)*(.36+.5*ft*ft+.1*f2);col=mix(col,fcol,foam*(.55+.38*smoothstep(.35,.75,ft)));col+=uWaterShal*lit*vBr*.55*(1.-foam); // light through the lip of the breaker
+          vec3 fcol=(uSunCol*.17*(.6+.4*dot(N,L))+uAmb*.45)*(.62+.62*ft*ft+.12*f2);col=mix(col,fcol,foam*(.55+.38*smoothstep(.35,.75,ft)));col+=uWaterShal*lit*vBr*.55*(1.-foam); // light through the lip of the breaker
           vec3 dir=-V;vec2 o=airOD(uCam,dir,D);float n=texture2D(uFx,p*.0060+uTime*vec2(.0035,.0018)).g*.65+.28;float Tr=exp(-o.x*mix(.55,1.55,smoothstep(.25,.85,n))-o.y);vec3 hz=mix(airCol(dir),skyCol(normalize(vec3(dir.x,.03,dir.z)),6.)*uFogTint,.35);col=col*Tr+hz*(1.-Tr);col=mix(col,hz,smoothstep(1500.,2550.,D));
           gl_FragColor=vec4(min(col,vec3(40.)),1.);}`,
     });
