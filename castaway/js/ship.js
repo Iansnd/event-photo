@@ -39,7 +39,7 @@ function hullMat(A, map, keel) {
       ${PLATE}
       vec3 base=${keel ? 'mix(vec3(.17,.075,.05),vec3(.52,.53,.5),smoothstep(.7,1.1,vOp.y+(dl-.4)*.6))' : '(diffuseColor.rgb*1.12+.035)*mix(vec3(1.),vec3(1.05,1.,.93),.6)'};
       {float hy=vOp.y+(dl-.4)*.25,sd=1.-smoothstep(.45,.75,an.y);float lum=dot(base,vec3(.33));vec3 navy=vec3(.030,.062,.115)*(.55+1.1*lum),anti=vec3(.23,.052,.030)*(.6+.8*lum),cream=vec3(.80,.77,.69)*(.32+.78*lum);
-      vec3 pc=hy<1.0?anti:hy<5.9?navy:hy<6.35?vec3(.62,.20,.05):cream;base=mix(base*.8,pc,.88*sd);}
+      vec3 pc=hy<1.0?anti:hy<5.9?navy:hy<6.35?vec3(.62,.20,.05):cream;base=mix(mix(base,vec3(.34,.25,.17)*(.4+.9*lum),.8)*.8,pc,.88*sd);}
       float side=1.-smoothstep(.45,.7,an.y);float white=smoothstep(.16,.42,dot(base,vec3(.33)));
       float chip=smoothstep(.55,.8,dm*.9+dl*.5+(.35-.03*vOp.y)*.5);vec3 rust=mix(vec3(.20,.085,.035),vec3(.42,.2,.09),dl*1.4);
       base=mix(base,base*(.6+.85*dl),.75);base=mix(base,rust,smoothstep(.15,.8,chip)*.8*side);

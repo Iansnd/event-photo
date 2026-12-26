@@ -14,13 +14,17 @@ const LID = .0175, FIDGET = ['look', 'look2', 'dust', 'stretch', 'scratch', 'sha
 export class Player {
   constructor(game) {
     this.G = game; this.pos = V(); this.vel = V(); this.yaw = 0; this.cy = Math.PI; this.cp = -.12; this.dist = 3.6; this.root = new THREE.Group(); this.pivot = new THREE.Group(); this.root.add(this.pivot); const g = game.A.g.jack; this.model = g.scene; this.pivot.add(this.model); this.model.position.y = -1; this.pivot.position.y = 1; this.model.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.receiveShadow = true; const m = o.material; this.skin(m); if (/hair/i.test(m.name)) { m.alphaTest = .28; m.alphaToCoverage = game.gfx.q.msaa > 0; m.transparent = false; } else m.side = /torso|pack/i.test(m.name) ? THREE.DoubleSide : 0; } if (o.isBone) (this.bones || (this.bones = {}))[o.name] = o; });
+    this.carry(game.A);
     this.mix = new THREE.AnimationMixer(this.model); this.acts = {}; for (const c of g.animations) { const a = this.mix.clipAction(c); this.acts[c.name] = a; } for (const n of ['jump', 'land', 'pickup', 'interact', 'swing', 'death', 'hit', 'thrust', 'roll', ...FIDGET]) { this.acts[n].setLoop(THREE.LoopOnce); this.acts[n].clampWhenFinished = true; }
     this.life();
     this.cur = null; this.play('idle'); this.swim = false; this.ground = true; this.under = false; this.busy = null; this.pitch = 0; this.held = {}; this.tool = null; this.camPos = V(); this.shake = 0; this.stepT = 0; this.air = 0; this.hip = 0; this.inShip = false; this.lean = 0;
   }
+  carry(A) { // salvage he wears: scarf, bedroll, belt, and the rope and axe once he has found them
+    const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92, metalness: 0, side: THREE.DoubleSide }); this.skin(m); m.onBeforeCompile = lit; this.gearM = {}; for (const [k, b] of [['scarf', 'spine_03'], ['roll', 'spine_03'], ['rope', 'spine_03'], ['axe', 'spine_03'], ['belt', 'pelvis']]) { const s = A.mesh('gear', 'gear_' + k), o = new THREE.Mesh(s.geometry, k === 'axe' ? A.mesh('wooden_axe_02').material : m); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; o.rotation.x = Math.PI / 2; this.bones[b].add(o); this.gearM[k] = o; }
+  }
   skin(m) { // cloth, skin and hair darken and shine while wet, drying from the top down
     const u = this.wetU || (this.wetU = { value: new THREE.Vector2(0, -9) }), k = /hair/i.test(m.name) ? .5 : /head/i.test(m.name) ? .88 : .5;
-    m.onBeforeCompile = s => { lit(s); s.uniforms.uWet = u; s.vertexShader = 'varying float vHt;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvHt=position.y;'); s.fragmentShader = 'uniform vec2 uWet;varying float vHt;\n' + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\nfloat wt=max(uWet.x,1.-smoothstep(uWet.y-.05,uWet.y+.07,vHt));diffuseColor.rgb*=mix(1.,${k.toFixed(2)},wt);`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,min(roughnessFactor,.3),wt*.8);'); };
+    m.onBeforeCompile = s => { lit(s); s.uniforms.uWet = u; s.uniforms.uAmb = U.uAmb; s.uniforms.uSunCol = U.uSunCol; s.vertexShader = 'varying float vHt;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvHt=position.y;'); s.fragmentShader = 'uniform vec2 uWet;uniform vec3 uAmb,uSunCol;varying float vHt;\n' + s.fragmentShader.replace('#include <opaque_fragment>', '{float rm=pow(1.-max(dot(normalize(vViewPosition),normal),0.),3.);outgoingLight+=diffuseColor.rgb*(uAmb*.24+uSunCol*.045)+(uAmb*.05+uSunCol*.012)*rm;}\n#include <opaque_fragment>').replace('#include <map_fragment>', `#include <map_fragment>\nfloat wt=max(uWet.x,1.-smoothstep(uWet.y-.05,uWet.y+.07,vHt));diffuseColor.rgb*=mix(1.,${k.toFixed(2)},wt);`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,min(roughnessFactor,.3),wt*.8);'); };
   }
   life() { // sampled once: stride phase of every gait, closed-fist finger poses, rest pose of the face
     const B = this.bones, q = (n, t) => { this.mix.stopAllAction(); const a = this.acts[n]; a.reset(); a.setEffectiveWeight(1); a.play(); a.time = t; this.mix.update(0); this.model.updateMatrixWorld(true); }, v = V(), w = V(); this.foot0 = {};
@@ -43,6 +47,7 @@ export class Player {
   face(p) { this.yaw = Math.atan2(p.x - this.pos.x, p.z - this.pos.z); }
   waterAt(p) { const w = this.G.world; return waveY(p.x, p.z, -w.isl.height(p.x, p.z), this.inShip); }
   update(dt, inp) {
+    { const g = this.gearM, h = this.G; g.axe.visible = h.has('axe') && this.tool !== 'axe'; g.rope.visible = h.has('rope') || h.has('axe'); }
     const G = this.G, W = G.world, isl = W.isl, p = this.pos; const lk = inp.look; this.cy -= lk.x; this.cp = clamp(this.cp - lk.y, -1.35, 1.1); lk.x = lk.y = 0;
     const sh = W.wreck; let l = null; if (sh) { l = sh.local(p, this._l || (this._l = V())); this.inShip = sh.within(l, .1); }
     const wy = this.waterAt(p); const gh = isl.height(p.x, p.z); if (this.busy) { const b = this.busy; b.t += dt; if (!b.done && b.t >= b.at) { b.done = true; b.cb?.(); } if (b.t >= b.dur) { this.busy = null; } }
