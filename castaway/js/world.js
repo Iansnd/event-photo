@@ -94,7 +94,7 @@ export class World {
       case 'door': if (!has('crowbar')) return { ok: false, label: 'Jammed. Needs a crowbar' }; return { ok: true, label: 'Force the door', hold: 1.4, tool: 'crowbar', anim: 'push', do: () => { this.wreck.openDoor(t.d); G.audio.door(); G.player.shake = .15; this.remove(t); G.doors.push(t.d.id); G.emit('door'); } };
       case 'animal': return this.animalInfo(t.a);
       case 'spring': return { ok: true, label: 'Drink and fill a bottle', hold: 1.1, anim: 'kneel', do: () => { G.stats.water = Math.min(100, G.stats.water + 38); if ((G.inv.dirty || 0) < 3) G.give('dirty', 1); G.audio.drink(); G.emit('drink'); } };
-      case 'tree': if (!has('axe')) return { ok: false, label: 'Needs an axe' }; return { ok: true, label: 'Chop tree', tool: 'axe', anim: 'chop', dur: 1.45, at: .9, repeat: 1, prog: (t.it.chop || 0) / 4, do: () => this.chop(t.it) };
+      case 'tree': if (!has('axe')) return { ok: false, label: 'Needs an axe' }; return { ok: true, label: 'Chop tree', tool: 'axe', anim: 'chop', it: t.it, dur: 1.58, at: .9, repeat: 1, prog: (t.it.chop || 0) / 4, do: () => this.chop(t.it) };
       case 'site': return t.built ? this.station(t) : this.plan(t);
       case 'act': return this.action(t);
     }
@@ -132,7 +132,7 @@ export class World {
   open(t, quick) { const G = this.G; if (t.id) G.taken[t.id] = 1; t.on = false; this.mk = {}; if (quick) { this.root.remove(t.o); return; } for (const k in t.loot) G.give(k, t.loot[k]); G.fx.chips(V(t.p.x, t.p.y + .4, t.p.z), 14); G.audio.crate(); t.sink = 1; this.falling.push({ crate: t, t: 0 }); G.emit('crate'); if (t.tag) { G.flags[t.tag] = 1; G.emit(t.tag); } }
   flareUp(p) { this.falling.push({ flare: V(p.x, p.y + 1.6, p.z), t: 0 }); this.G.audio.flare(); }
   chop(it) {
-    const G = this.G, P = G.player; it.chop = (it.chop || 0) + 1; G.audio.chop(); P.shake = .1; const d = V(P.pos.x - it.x, 0, P.pos.z - it.z).normalize(); G.fx.chips(V(it.x + d.x * it.r, P.pos.y + 1.1, it.z + d.z * it.r), 12); if (Math.random() < .5) for (let i = 0; i < 6; i++) G.fx.add('drop', it.x + R(-2, 2), it.y + R(4, 7), it.z + R(-2, 2), R(-.4, .4), -.9, R(-.4, .4), .06, .05, 3.5, .22, .3, .07, 1, { w: 1 });
+    const G = this.G, P = G.player; it.chop = (it.chop || 0) + 1; G.audio.chop(); P.shake = .1; const d = V(P.pos.x - it.x, 0, P.pos.z - it.z).normalize(); { const s = Math.sin(P.yaw), c = Math.cos(P.yaw); G.fx.chips(V(P.pos.x + s * 1.1 + c * .04, P.pos.y + 1, P.pos.z + c * 1.1 - s * .04), 12); } if (Math.random() < .5) for (let i = 0; i < 6; i++) G.fx.add('drop', it.x + R(-2, 2), it.y + R(4, 7), it.z + R(-2, 2), R(-.4, .4), -.9, R(-.4, .4), .06, .05, 3.5, .22, .3, .07, 1, { w: 1 });
     if (it.chop < 4) return; it.gone = true; this.flora.last.x = 1e9; const t = this.flora.types[it.k], g = new THREE.Group(), l = t.lods[Math.min(1, t.lods.length - 1)]; for (const p of l) { const m = new THREE.Mesh(p.geo, p.mat); m.castShadow = true; m.scale.setScalar(it.s); m.rotation.set(it.tx, it.rot, it.tz); g.add(m); } const h = new THREE.Group(); h.position.set(it.x, it.y, it.z); h.rotation.y = Math.atan2(-d.x, -d.z); const q = new THREE.Group(); q.add(g); g.rotation.y = -h.rotation.y; h.add(q); this.root.add(h); this.falling.push({ tree: h, q, t: 0, it, dir: V(-d.x, 0, -d.z), palm: /palm/.test(it.k) }); G.audio.fall();
   }
   felled(f) {
