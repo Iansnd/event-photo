@@ -10,7 +10,9 @@ Run it: `npx serve castaway` (or any static server) and open the page. It will n
 - `js/gfx.js`, `js/terrain.js`, `js/flora.js`, `js/env.js`, `js/fx.js` rendering
 - `js/ship.js`, `js/structures.js` the liner, the wreck, and everything Jack builds
 - `js/cine.js` intro, raft crossings, rescue
-- `js/ui.js`, `js/audio.js` interface and synthesised sound
+- `js/solid.js` collision against the drawn triangles, for Jack and the camera
+- `js/fruit.js` fruit trees and fruit
+- `js/ui.js`, `js/chart.js`, `js/audio.js` interface, map and synthesised sound
 
 Picture quality (Battery saver, Phone, iPad, Desktop) is picked from the device, can be changed in Settings, and resolution adapts while playing.
 
@@ -25,4 +27,5 @@ Picture quality (Battery saver, Phone, iPad, Desktop) is picked from the device,
 - Jack: character and walking, running and idle motion capture from Microsoft Rocketbox, MIT (`vendor/rocketbox-license.txt`), retextured. Action clips: Quaternius, CC0
 - Jack's swimming, diving and wood chopping: the data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. Converted by codepawl/cmu-mocap-glb, retargeted here
 - Fish: BarramundiFish, Microsoft via Khronos glTF samples, CC0
+- Fonts: Saira Stencil One, Barlow Condensed and Kalam, SIL Open Font License 1.1
 - three.js: MIT

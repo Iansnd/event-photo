@@ -26,7 +26,7 @@ export class Island {
     this.h = new Float32Array(N * N); this.ctl = new Uint8Array(N * N * 4); this.trailMask = new Float32Array(N * N);
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) this.h[j * N + i] = this.base(i - 260, j - 260);
     this.peak = 0; for (const v of this.h) if (v > this.peak) this.peak = v; if (this.peak > 14) { this.erode(r); this.settle(null, 1.55, 16); }
-    this.pois = {}; this.r = r;
+    this.trails = []; this.pois = {}; this.r = r;
     // the player lands on the south beach (+z); the wreck lies offshore from there
     const a0 = Math.PI / 2 + (spec.spawnA || 0); this.a0 = a0; const sp = this.beachAt(a0, 1.15); this.spawn = sp; this.pois.spawn = sp;
     this.inland = new THREE.Vector2(-Math.cos(a0), -Math.sin(a0));
@@ -113,7 +113,7 @@ export class Island {
     for (const [i, [w, y, m]] of W) { if (w < 1e-4) continue; this.h[i] = lerp(this.h[i], y / w, m); this.trailMask[i] = Math.max(this.trailMask[i], ss(.55, 1, m)); }
     (this.trails || (this.trails = [])).push(pts);
   }
-  height(x, z) { x += 260; z += 260; if (x < 0 || z < 0 || x >= N - 1 || z >= N - 1) return -22; const i = x | 0, j = z | 0, u = x - i, v = z - j, h = this.h, k = j * N + i; return (h[k] * (1 - u) + h[k + 1] * u) * (1 - v) + (h[k + N] * (1 - u) + h[k + N + 1] * u) * v; }
+  height(x, z) { x += 260; z += 260; if (x < 0 || z < 0 || x >= N - 1 || z >= N - 1) return -22; const i = x | 0, j = z | 0, u = x - i, v = z - j, h = this.h, k = j * N + i; if (this.drawn) return u + v <= 1 ? h[k] + u * (h[k + 1] - h[k]) + v * (h[k + N] - h[k]) : h[k + N + 1] + (1 - u) * (h[k + N] - h[k + N + 1]) + (1 - v) * (h[k + 1] - h[k + N + 1]); return (h[k] * (1 - u) + h[k + 1] * u) * (1 - v) + (h[k + N] * (1 - u) + h[k + N + 1] * u) * v; }
   normal(x, z, e = 1) { return new THREE.Vector3(this.height(x - e, z) - this.height(x + e, z), 2 * e, this.height(x, z - e) - this.height(x, z + e)).normalize(); }
   forest(x, z) { const i = clamp(Math.round(z + 260), 0, N - 1) * N + clamp(Math.round(x + 260), 0, N - 1); return this.ctl[i * 4] / 255; }
   path(x, z) { const i = clamp(Math.round(z + 260), 0, N - 1) * N + clamp(Math.round(x + 260), 0, N - 1); return this.trailMask[i]; }
@@ -144,7 +144,7 @@ export class Island {
       const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.BufferAttribute(P, 3)); ge.setAttribute('normal', new THREE.BufferAttribute(M, 3)); ge.setIndex(I); ge.computeBoundingSphere(); return [ge, mxh];
     };
     for (let oj = 0; oj < N - 1; oj += T) for (let oi = 0; oi < N - 1; oi += T) { const [a, mx] = mk(oi, oj, 1); if (mx < -20.5) { a.dispose(); continue; } const ms = [a, mk(oi, oj, 2)[0], mk(oi, oj, 4)[0]].map(q => { const m = new THREE.Mesh(q, mat); m.receiveShadow = true; m.castShadow = mx > 5; m.visible = false; g.add(m); return m; }); this.tiles.push({ x: oi - 260 + T / 2, z: oj - 260 + T / 2, ms, hi: mx > 4 }); }
-    g.add(this.far()); return g;
+    g.add(this.far()); this.drawn = 1; return g; // from here on, the ground he stands on is the very triangles on screen
   }
   far() { // the rest of the chain: hazy peaks on the horizon that you will be sailing to
     const r = rng(this.seed * 3 + 5), g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }); m.onBeforeCompile = S => lit(S);

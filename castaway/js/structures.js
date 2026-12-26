@@ -1,5 +1,6 @@
 // Everything Jack can build or pick up that is not a scanned model
 import * as THREE from 'three';
+import { fruitItem, fruitGeo, fruitMat } from './fruit.js';
 import { Geo as Batch } from './ship.js';
 import { rng, noise } from './terrain.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
@@ -56,15 +57,17 @@ export class Stuff {
   spear(brand) { const g = new Geo(); if (brand) { this.pole(g, 'log', V(0, -.12, 0), V(0, .5, 0), .022, .026); const c = new THREE.SphereGeometry(.06, 10, 8); c.scale(1, 1.5, 1); c.translate(0, .55, 0); g.put('ash', c); const G = this.fin(g); G.userData.brand = 1; return G; } this.pole(g, 'log', V(0, -.75, 0), V(0, 1.05, 0), .018, .015); const t = new THREE.ConeGeometry(.032, .22, 5); t.scale(1, 1, .4); t.translate(0, 1.15, 0); g.put('stone', t); this.lash(g, 0, 1.03, 0, .024); return this.fin(g); }
   // small pickups without a scanned model
   item(k) {
+    if (k === 'mango' || k === 'papaya' || k === 'breadfruit') return fruitItem(k);
     const g = new Geo(), r = rng(k.length * 7 + 3), ball = (m, R, sx = 1, sy = 1, sz = 1, x = 0, y = R * sy, z = 0, n = 0) => { const s = new THREE.IcosahedronGeometry(R, 4), p = s.attributes.position; if (n) for (let i = 0; i < p.count; i++) { const q = 1 + noise(p.getX(i) * 14 + x * 9, p.getY(i) * 14 + p.getZ(i) * 11, 3) * n; p.setXYZ(i, p.getX(i) * q, p.getY(i) * q, p.getZ(i) * q); } s.scale(sx, sy, sz); s.computeVertexNormals(); s.translate(x, y, z); g.put(m, s); };
     switch (k) {
-      case 'coconut': ball('husk', .13, 1, 1.12, 1, 0, .13, 0, .12); break;
+      case 'coconut': { const c = fruitGeo('coconut', 3); c.rotateZ(1.2); const m = new THREE.Mesh(c, fruitMat()); m.castShadow = m.receiveShadow = true; const G = new THREE.Group(); G.add(m); return G; }
       case 'wood': this.pole(g, 'log', V(-.75, .13, 0), V(.75, .13, 0), .13, .12, 12); for (const s of [-1, 1]) { const c = new THREE.CircleGeometry(.12, 12); c.rotateY(s * Math.PI / 2); c.translate(s * .751, .13, 0); g.put('plank', c); } break;
       case 'stick': for (let i = 0; i < 3; i++) this.pole(g, 'log', V(-.45, .03 + i * .02, (i - 1) * .09), V(.4 + i * .08, .05, (1 - i) * .1), .02, .012, 6); break;
       case 'stone': for (let i = 0; i < 3; i++) ball('stone', .08 + r() * .04, 1.2, .7, 1, i * .16 - .16, .06, (i % 2) * .12, .5); break;
       case 'fibre': for (let i = 0; i < 26; i++) { const a = r() * 6.28; this.pole(g, 'green', V(Math.cos(a) * .03, 0, Math.sin(a) * .03), V(Math.cos(a) * .3, .5 + r() * .35, Math.sin(a) * .3), .012, .003, 4); } break;
       case 'rope': for (let i = 0; i < 5; i++) { const t = new THREE.TorusGeometry(.16 + (i % 2) * .02, .022, 6, 26); t.rotateX(Math.PI / 2); t.translate(0, .025 + i * .034, 0); g.put('rope', t); } break;
-      case 'cloth': case 'tarp': for (let i = 0; i < 4; i++) g.box(k, -.24, i * .035, -.17 + i * .006, .24 - i * .008, i * .035 + .03, .17, 1); break;
+      case 'cloth': case 'tarp': { // folded over and over, soft edges, a corner turned back
+        const P = [], T = .022; for (let i = 0; i < 5; i++) { const L = []; for (let j = 0; j <= 10; j++) L.push([-.21 + .42 * j / 10, i * T * 1.7 + Math.sin(j * 1.3 + i) * .004]); if (i % 2) L.reverse(); P.push(...L); if (i < 4) { const e = L[10], s = Math.sign(e[0]); P.push([e[0] + s * .016, e[1] + T * .4], [e[0] + s * .016, e[1] + T * 1.2]); } } const n = P.length, W = 9, p = new THREE.PlaneGeometry(1, 1, n - 1, W), q = p.attributes.position; for (let b = 0; b <= W; b++) for (let a = 0; a < n; a++) { const v = b / W - .5, top = a > n - 7 ? Math.max(0, (a - n + 7) / 6 - .1) * Math.max(0, v) * .16 : 0; q.setXYZ(b * n + a, P[a][0] * (1 - .05 * Math.abs(v)), P[a][1] + T * .5 + top + Math.sin(v * 9 + a * .4) * .0035, v * .32); } p.computeVertexNormals(); g.put(k, p); break; }
       case 'clam': { for (const s of [0, 1]) { const c = new THREE.SphereGeometry(.12, 18, 8, 0, 6.283, 0, 1.3); c.scale(1.25, .55, 1); if (s) c.rotateX(Math.PI - .35); c.translate(0, s ? .1 : .035, 0); g.put('white', c); } break; }
       case 'pearl': ball('pearl', .035); break; case 'egg': ball('white', .05, 1, 1.3, 1); break;
       case 'obsidian': for (let i = 0; i < 3; i++) { const s = new THREE.OctahedronGeometry(.09 + r() * .05, 0); s.scale(1, .6, .5); s.rotateY(r() * 6); s.translate(i * .12 - .12, .05, r() * .1); g.put('glass', s); } break;

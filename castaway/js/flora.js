@@ -1,5 +1,7 @@
 // Vegetation, rocks and reef: LOD-bucketed instancing, runtime-baked impostors, GPU-placed grass, colliders
 import * as THREE from 'three';
+import { trunk } from './solid.js';
+import { FRUIT, hang, ringOf, fruitGeo, fruitMat, papayaTree } from './fruit.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { U, lit } from './gfx.js';
 import { rng, ss, noise, fbm, clamp } from './terrain.js';
@@ -56,14 +58,14 @@ export class Flora {
   type(name, lods, dist, o = {}) { this.types[name] = { name, lods, dist, items: [], o, h: o.h || 1 }; }
   base() {
     const A = this.A, leafOpt = { alphaTest: .42, alphaToCoverage: this.a2c }, D = this.gfx.q.far;
-    const P = (n, nm, bend, fl, c, extra = {}) => A.parts(n, nm).map(p => ({ geo: this.geo(p), mat: windy(tint(p.mat, c, extra), bend, fl) }));
+    const P = (n, nm, bend, fl, c, extra = {}) => A.parts(n, nm).map(p => ({ bark: /bark/.test(nm), geo: this.geo(p), mat: windy(tint(p.mat, c, extra), bend, fl) }));
     // palms: opaque leaflet geometry with vertex colours
     for (let i = 0; i < 4; i++) { const L = l => [...P('palm', `palm${i}_bark_${l}`, .0011, 0, [.95, .92, .88]), ...P('palm', `palm${i}_leaf_${l}`, .0011, .022, [.8, .8, .74], { roughness: .55 })]; this.type('palm' + i, [L(0), L(1)], i < 3 ? [30 * D, 95 * D, 420] : [16 * D, 44 * D, 150 * D], { imp: 1, col: i < 3 ? .26 : 0, h: [9, 11, 6, 2][i], R: i < 3 ? 4.6 : 2.4 }); }
     for (const [k, n, c] of [['treeA', 'tree_small_02', [.92, .92, .78]], ['treeB', 'island_tree_02', [.70, .86, .72]]]) { const L = l => [...P(n, `${n}_bark_${l}`, .0004, 0, [.9, .9, .9]), ...P(n, `${n}_leaf_${l}`, .0004, .02, c, { ...leafOpt, roughness: .62 })]; this.type(k, [L(0), L(1)], [17 * D, Math.max(27, 34 * D), 460], { imp: 1, col: k === 'treeA' ? .3 : .55, h: k === 'treeA' ? 13 : 8.5, R: k === 'treeA' ? 5 : 6 }); }
     // jungle canopy: buttressed kapok and banyan with prop roots, sharing the scanned bark and leaf sprays
     const src = {}; for (const p of A.parts('island_tree_02')) src[/leaves/.test(p.mat.name) ? 'leaf' : /branches/.test(p.mat.name) ? 'bark' : 'x'] = p.mat;
     const jm = (m, c, b, f, e) => { const t = tint(m, c, { ...e, vertexColors: true }); return windy(t, b, f); }, jb = jm(src.bark, [1.25, 1.2, 1.1], .00012, 0, {}), jl = jm(src.leaf, [1.15, 1.2, .9], .00012, .02, { ...leafOpt, roughness: .6 });
-    for (const [k, R, col] of [['kapok', 9, 1.15], ['banyan', 10, 1.5]]) { const L = l => [...A.parts('jungle', `${k}_bark_${l}`).map(p => ({ geo: this.geo(p), mat: jb })), ...A.parts('jungle', `${k}_leaf_${l}`).map(p => ({ geo: this.geo(p), mat: jl }))]; this.type(k, [L(0), L(1)], [30 * D, 62 * D, 520], { imp: 1, col, h: k === 'kapok' ? 28 : 13, R }); }
+    for (const [k, R, col] of [['kapok', 9, 1.15], ['banyan', 10, 1.5]]) { const L = l => [...A.parts('jungle', `${k}_bark_${l}`).map(p => ({ bark: true, geo: this.geo(p), mat: jb })), ...A.parts('jungle', `${k}_leaf_${l}`).map(p => ({ geo: this.geo(p), mat: jl }))]; this.type(k, [L(0), L(1)], [30 * D, 62 * D, 520], { imp: 1, col, h: k === 'kapok' ? 28 : 13, R }); }
     this.type('banana', [P('banana', null, .012, .01, [.62, .78, .5], { roughness: .55, metalness: 0, roughnessMap: null, metalnessMap: null })], [42 * D], { col: .16 });
     for (let i = 0; i < 3; i++) this.type('shrub' + i, [P('shrub_04', 'shrub_04_' + i, .3, .003, [1, 1.12, .8], { roughness: .5 })], [27 * D], {});
     for (let i = 0; i < 5; i++) this.type('peri' + i, [P('periwinkle_plant', 'periwinkle_plant_' + i, .12, .003, [1.1, 1.15, .95], { roughness: .55 })], [20 * D], {});
@@ -85,6 +87,13 @@ export class Flora {
     rock('coastA', 'coast_rocks_05', null, 240, 1.6); rock('coastB', 'coast_land_rocks_02', null, 240, 0); rock('cliff', 'namaqualand_cliff_02', null, 420, 0); rock('face', 'rock_face_02', null, 300, 1.1); rock('logA', 'dead_tree_trunk', null, 130, 0); rock('logB', 'dead_tree_trunk_02', null, 150, .4); for (let i = 0; i < 3; i++) rock('branch' + i, 'dry_branches_medium_01', 'dry_branches_medium_01_' + i, 40, 0);
     for (const [k, far, h] of [['cragA', 1, 6], ['cragB', 1, 6], ['cragC', 1, 5], ['cragD', 2.4, 40], ['cragE', .7, 5]]) this.type(k, [0, 1, 2].map(l => A.parts(k, k + '_' + l).map(p => ({ geo: this.geo(p), mat: this.crag(k, p.mat) }))), [16 * far * D, 48 * far * D, 420], { h, set: 1 });
     this.type('shell', [A.parts('lambis_shell').map(p => ({ geo: this.geo(p), mat: p.mat }))], [24 * D], {});
+    { // fruit hangs as its own instances over the tree that bears it, so it can be cut and grow back
+      const T = this.types, leaf = k => mergeGeometries(T[k].lods[0].filter(p => !p.bark).map(p => { const g = p.geo.clone(); for (const a of Object.keys(g.attributes)) if (a !== 'position') g.deleteAttribute(a); return g; })), lb = leaf('treeB'), la = leaf('treeA'), F = (k, geo, bend, far = 48) => geo && this.type(k, [[{ geo, mat: windy(fruitMat(), bend, 0, .1) }]], [far * D], {}), pt = papayaTree(), vm = o => new THREE.MeshStandardMaterial({ vertexColors: true, ...o });
+      this.type('papaya', [[{ bark: true, geo: pt.trunk, mat: windy(vm({ roughness: .9 }), .0012, 0, 0) }, { geo: pt.leaf, mat: windy(vm({ roughness: .5 }), .0012, .02) }]], [110 * D], { col: .13, h: 3.6 });
+      for (let i = 0; i < 2; i++) { F('f_mango' + i, hang('mango', lb, 31 + i * 9, 2.4, 4.1, 11, .4)?.geo, .0004); F('f_lime' + i, hang('lime', lb, 61 + i * 9, 2.4, 4.2, 14, .3)?.geo, .0004); F('f_papaya' + i, ringOf('papaya', 5 + i * 7, i ? 2.72 : 2.38, .13 + i * .02, FRUIT.papaya.n, i * 1.1), .0012, 60); }
+      F('f_breadfruit0', hang('breadfruit', la, 83, 4.8, 7.5, 8, .8)?.geo, .0004, 60); { const g = fruitGeo('bananas', 3); g.rotateZ(-.16); g.translate(.3, 2.35, .12); F('f_bananas0', g, .012, 60); }
+      for (let i = 0; i < 3; i++) { const g = ringOf('coconut', 9 + i, -.05, .27, FRUIT.coconut.n + 2, i, .5); g.translate(...trunk(T['palm' + i].lods[0].find(p => p.bark).geo).crown.toArray()); F('f_coconut' + i, g, .0011, 70); }
+    }
     lodRock(); this.reef(); this.impostors(); this.grassInit();
   }
   reef() {
@@ -165,6 +174,10 @@ export class Flora {
     if (isl.pond) for (let i = 0; i < 15; i++) { const a = i / 15 * 6.28 + r() * .3, d = 6 + r() * 2.2, x = isl.pond.x + Math.cos(a) * d, z = isl.pond.z + Math.sin(a) * d; if (isl.path(x, z) > .3) continue; const y = isl.height(x, z); this.add(pick(rocks.slice(3)), x, y - .25, z, .35 + r() * .5, r() * 6.28); for (let j = 0; j < 3; j++) this.add(pick(['fern_020', 'fern_021', 'anthurium_botany_010', 'anthurium_botany_011', 'calathea_orbifolia_010']), x + (r() - .5) * 2.6, isl.height(x, z), z + (r() - .5) * 2.6, 1.2 + r() * 1.3, r() * 6.28); }
     this.sandU.uSandC.value.set(...(S.look?.sand || [1, 1, 1]).map((v, i) => v * [1.08, 1.06, 1.02][i])); if (S.cove) this.cove(r);
     for (const [k, x, z, s, a, dy] of S.extra || []) this.add(k, x, isl.height(x, z) + (dy || 0), z, s, a);
+    { const q = rng(S.seed * 17 + 9), c = isl.pois.camp, put = (x, z) => { const y = isl.height(x, z); if (y < 1.9 || y > 22 || isl.normal(x, z).y < .84 || !clear(x, z, 1.6)) return; let ok = 1; this.near(x, z, it => { if (Math.hypot(it.x - x, it.z - z) < 1.7 + (it.r || 0)) ok = 0; }); if (ok) return this.add('papaya', x, y - .06, z, .82 + q() * .35, q() * 6.28); }; // papayas by the camp and along the trails
+      if (F.tree > .2) { if (c) for (let i = 0, n = 0; i < 260 && n < 6; i++) { const a = q() * 6.28, d = 8 + q() * 20; if (put(c.x + Math.cos(a) * d, c.z + Math.sin(a) * d)) n++; } for (let i = 0; i < 700; i++) { const a = q() * 6.28, d = Math.sqrt(q()) * isl.L.R, x = Math.cos(a) * d, z = Math.sin(a) * d; let near = 0; for (let j = 0; j < 6; j++) near = Math.max(near, isl.path(x + Math.cos(j) * 5, z + Math.sin(j) * 5)); if (near > .4 && q() < .5) put(x, z); } }
+      const bear = (k, f, set, p) => { for (const it of this.types[k].items) if (q() < p(it)) { it.fruit = f; it.fr = []; for (let i = 0; i < set; i++) { const n = 'f_' + f + (f === 'coconut' ? k[4] : i); if (this.types[n]) it.fr.push(this.add(n, it.x, it.y, it.z, it.s, it.rot, { tx: it.tx, tz: it.tz })); } } };
+      bear('treeB', 'mango', 2, it => it.s > .95 ? .42 : 0); bear('treeB', 'lime', 2, it => it.s <= .95 && !it.fr ? .4 : 0); bear('treeA', 'breadfruit', 1, () => .22); bear('papaya', 'papaya', 2, () => 1); bear('banana', 'bananas', 1, it => it.s > .7 ? .5 : 0); for (let i = 0; i < 3; i++) bear('palm' + i, 'coconut', 1, () => .8); }
     more?.();
     for (const t of Object.values(this.types)) { if (!t.items.length) continue; const cap = t.items.length; t.meshes = [...t.lods, ...(t.imp ? [t.imp] : [])].map((l, li) => l.map(p => { const m = new THREE.InstancedMesh(p.geo, p.mat, cap); m.frustumCulled = false; m.receiveShadow = true; m.castShadow = !(t.imp && li === t.lods.length) && !/far|weed|nettle|calath|fern|anth|shrub|peri|cor|brain|table|tubes/.test(t.name); m.count = 0; this.group.add(m); return m; })); }
     this.gU.uCtl.value = isl.cTex; const L = S.look || {}; this.gU.uGc.value.set(...(L.blade || [1, 1, 1])); this.gU.uGd.value = L.dryGrass || 0; this.gU.uGh.value = L.bladeH ?? 1; this.gU.uGk.value = L.bladeK ?? 1; this.group.add(this.grass); this.grass.visible = this.gU.uGh.value > 0; this.last.x = 1e9;
@@ -172,9 +185,9 @@ export class Flora {
   update(cam, force) {
     const p = cam.position, d = cam.getWorldDirection(this._d || (this._d = new THREE.Vector3())); if (!force && this.last.distanceTo(p) < 1.6 && d.dot(this.lastDir) > .992) return; this.last.copy(p); this.lastDir.copy(d);
     const M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(), cosH = .42; 
-    for (const t of Object.values(this.types)) { if (!t.meshes) continue; const n = t.meshes.map(() => 0), D = t.dist, ni = t.imp ? t.meshes.length - 1 : -1;
+    for (const t of Object.values(this.types)) { if (!t.meshes) continue; const n = t.meshes.map(() => 0), D = t.dist, skin = t.o.rock || t.o.set ? t.skin ?? (t.skin = (g => { g.computeBoundingSphere(); return g.boundingSphere.radius + g.boundingSphere.center.length(); })(t.lods[0][0].geo)) : 0, ni = t.imp ? t.meshes.length - 1 : -1;
       for (const it of t.items) { if (it.gone) continue; const x = it.x - p.x, z = it.z - p.z, y = it.y - p.y, dd = Math.sqrt(x * x + z * z + y * y); if (dd > D[D.length - 1]) continue; if (dd > 26 + t.h * 2) { const c = (x * d.x + z * d.z + y * d.y) / dd; if (c < cosH - 6 / dd) continue; }
-        let l = 0; if (t.o.solo) l = dd < D[0] ? 0 : 1; else if (t.o.rock) l = dd < D[0] ? 0 : 1; else if (D.length > 2) l = dd < D[0] ? 0 : dd < D[1] ? 1 : 2; const ms = t.meshes[l]; if (!ms) continue;
+        let l = 0; const near = skin * it.s; if (near > 2.5 && dd - near < 6) ; else if (t.o.solo) l = dd < D[0] ? 0 : 1; else if (t.o.rock) l = dd < D[0] ? 0 : 1; else l = D.length > 2 ? dd < D[0] ? 0 : dd < D[1] ? 1 : 2 : 0; const ms = t.meshes[l]; if (!ms) continue;
         if (!it.m) { e.set(it.tx, it.rot, it.tz); q.setFromEuler(e); it.m = new Float32Array(16); M.compose(v.set(it.x, it.y, it.z), q, sc.set(it.s, it.s * it.sy, it.s)); M.toArray(it.m); }
         const k = n[l]++; for (const m of ms) m.instanceMatrix.array.set(it.m, k * 16); }
       t.meshes.forEach((ms, l) => ms.forEach(m => { m.count = n[l]; m.visible = n[l] > 0; m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, n[l] * 16); m.instanceMatrix.needsUpdate = true; })); }
