@@ -36,9 +36,15 @@ jobs:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
         run: |
-          key="$RUNNER_TEMP/key.p8"; trap 'rm -f "$key"' EXIT; printf '%s' "$ASC_KEY_P8" > "$key"
+          # say which value was copied wrongly, never what it holds
+          bad=0; ok() { if printf '%s' "$2" | grep -Eq "$3"; then echo "$1 looks right"; else echo "::error::$1 does not look right"; bad=1; fi; }
+          ASC_KEY_ID=$(printf '%s' "$ASC_KEY_ID" | tr -d '[:space:]'); ASC_ISSUER_ID=$(printf '%s' "$ASC_ISSUER_ID" | tr -d '[:space:]'); TEAM=$(printf '%s' "$APPLE_TEAM_ID" | tr -d '[:space:]')
+          ok APPLE_TEAM_ID "$TEAM" '^[A-Z0-9]{10}$'; ok ASC_KEY_ID "$ASC_KEY_ID" '^[A-Z0-9]{10}$'; ok ASC_ISSUER_ID "$ASC_ISSUER_ID" '^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$'
+          if printf '%s\n' "$ASC_KEY_P8" | openssl pkey -noout 2>/dev/null; then echo "ASC_KEY_P8 looks right"; else echo "::error::ASC_KEY_P8 is not a complete key"; bad=1; fi
+          [ "$bad" = 0 ]
+          key="$RUNNER_TEMP/key.p8"; trap 'rm -f "$key"' EXIT; printf '%s\n' "$ASC_KEY_P8" > "$key"
           auth=(-allowProvisioningUpdates -authenticationKeyPath "$key" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
-          printf '<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict><key>method</key><string>app-store-connect</string><key>signingStyle</key><string>automatic</string><key>destination</key><string>upload</string><key>teamID</key><string>%s</string></dict></plist>' "$APPLE_TEAM_ID" > build/export.plist
+          printf '<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict><key>method</key><string>app-store-connect</string><key>signingStyle</key><string>automatic</string><key>destination</key><string>upload</string><key>teamID</key><string>%s</string></dict></plist>' "$TEAM" > build/export.plist
           xcodebuild -exportArchive -archivePath build/Castaway.xcarchive -exportOptionsPlist build/export.plist -exportPath build/out "${auth[@]}"
   look:
     needs: ios
