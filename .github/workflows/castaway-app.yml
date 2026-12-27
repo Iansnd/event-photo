@@ -11,9 +11,7 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 40
     env:
-      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      HAS_KEY: ${{ secrets.ASC_KEY_P8 != '' }}
       APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
     defaults: { run: { working-directory: castaway-app } }
     steps:
@@ -32,13 +30,16 @@ jobs:
       - name: Make the full iPhone and iPad app, unsigned
         run: xcodebuild archive -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -archivePath build/Castaway.xcarchive DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" CODE_SIGNING_ALLOWED=NO -quiet && du -sh build/Castaway.xcarchive
       - name: Send to TestFlight
-        if: env.ASC_KEY_P8 != ''
+        if: env.HAS_KEY == 'true'
+        env: # only this step may read the key
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
         run: |
-          key="$RUNNER_TEMP/key.p8"; printf '%s' "$ASC_KEY_P8" > "$key"
+          key="$RUNNER_TEMP/key.p8"; trap 'rm -f "$key"' EXIT; printf '%s' "$ASC_KEY_P8" > "$key"
           auth=(-allowProvisioningUpdates -authenticationKeyPath "$key" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
           printf '<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict><key>method</key><string>app-store-connect</string><key>signingStyle</key><string>automatic</string><key>destination</key><string>upload</string><key>teamID</key><string>%s</string></dict></plist>' "$APPLE_TEAM_ID" > build/export.plist
           xcodebuild -exportArchive -archivePath build/Castaway.xcarchive -exportOptionsPlist build/export.plist -exportPath build/out "${auth[@]}"
-          rm -f "$key"
   look:
     needs: ios
     runs-on: macos-15
